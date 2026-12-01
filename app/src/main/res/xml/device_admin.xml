@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Declares the device-admin policies used by FocusDeviceAdminReceiver.
+  WATCH_LOGIN is not requested; this policy is used solely to surface a
+  warning when the user tries to uninstall the app during a strict session.
+-->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <!-- No special MDM policies needed — receiver presence alone triggers
+             the uninstall-confirmation dialog on the device. -->
+    </uses-policies>
+</device-admin>
