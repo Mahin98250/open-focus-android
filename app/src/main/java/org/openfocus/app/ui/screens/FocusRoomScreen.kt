@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -95,11 +97,18 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
     var pomodoroState by remember { mutableStateOf(pomodoroStore.load()) }
     var selectedSound by remember { mutableStateOf(soundStore.load()) }
 
+    // StrictModeGuard: show overlay when user tries to back-press during a strict session
+    var showStrictGuard by remember { mutableStateOf(false) }
+
+    // Intercept back-press: show guard overlay instead of navigating away
+    BackHandler(enabled = strictModeEnabled && snapshot.isRunning) {
+        showStrictGuard = true
+    }
+
     // After a session completes in Pomodoro mode, automatically set up the next phase.
     LaunchedEffect(snapshot.isRunning, snapshot.endAtEpochMillis) {
         while (snapshot.isRunning) {
             delay(1_000L)
-            val prev = snapshot
             snapshot = store.load()
             remaining = snapshot.remainingMillis
             strictModeEnabled = store.isStrictModeEnabled()
@@ -161,300 +170,311 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
         PomodoroPhase.LONG_BREAK -> "Long break"
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("FOCUS TIMER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
-            Text("Lock in. Tune out.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-            Text("Make a little space for your most important work.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    // Root Box: overlay StrictModeGuardScreen on top when triggered
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("FOCUS TIMER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
+                Text("Lock in. Tune out.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                Text("Make a little space for your most important work.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !pomodoroMode,
-                onClick = {
-                    if (!snapshot.isRunning) {
-                        pomodoroMode = false
-                        pomodoroStore.setEnabled(false)
-                        pomodoroState = pomodoroStore.load()
-                    }
-                },
-                enabled = !snapshot.isRunning,
-                label = { Text("Timer") }
-            )
-            FilterChip(
-                selected = pomodoroMode,
-                onClick = {
-                    if (!snapshot.isRunning) {
-                        pomodoroMode = true
-                        pomodoroStore.setEnabled(true)
-                        pomodoroStore.resetCycle()
-                        pomodoroState = pomodoroStore.load()
-                        selectedMinutes = pomodoroState.focusMinutes
-                        store.reset(pomodoroState.focusMinutes * 60_000L)
-                        snapshot = store.load()
-                        remaining = snapshot.remainingMillis
-                    }
-                },
-                enabled = !snapshot.isRunning,
-                label = { Text("Pomodoro") }
-            )
-        }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !pomodoroMode,
+                    onClick = {
+                        if (!snapshot.isRunning) {
+                            pomodoroMode = false
+                            pomodoroStore.setEnabled(false)
+                            pomodoroState = pomodoroStore.load()
+                        }
+                    },
+                    enabled = !snapshot.isRunning,
+                    label = { Text("Timer") }
+                )
+                FilterChip(
+                    selected = pomodoroMode,
+                    onClick = {
+                        if (!snapshot.isRunning) {
+                            pomodoroMode = true
+                            pomodoroStore.setEnabled(true)
+                            pomodoroStore.resetCycle()
+                            pomodoroState = pomodoroStore.load()
+                            selectedMinutes = pomodoroState.focusMinutes
+                            store.reset(pomodoroState.focusMinutes * 60_000L)
+                            snapshot = store.load()
+                            remaining = snapshot.remainingMillis
+                        }
+                    },
+                    enabled = !snapshot.isRunning,
+                    label = { Text("Pomodoro") }
+                )
+            }
 
-        if (pomodoroMode) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("POMODORO CYCLE", color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(pomodoroPhaseLabel, color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            if (pomodoroMode) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("POMODORO CYCLE", color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(pomodoroPhaseLabel, color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Round ${pomodoroState.completedRoundsThisCycle + 1} of ${pomodoroState.sessionsUntilLongBreak} until long break",
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                             Text(
-                                "Round ${pomodoroState.completedRoundsThisCycle + 1} of ${pomodoroState.sessionsUntilLongBreak} until long break",
+                                "${pomodoroState.focusMinutes}/${pomodoroState.shortBreakMinutes}/${pomodoroState.longBreakMinutes}",
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(
-                            "${pomodoroState.focusMinutes}/${pomodoroState.shortBreakMinutes}/${pomodoroState.longBreakMinutes}",
+                            "Open Focus advances automatically: focus → short break → focus → … → long break after ${pomodoroState.sessionsUntilLongBreak} rounds.",
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
+                    .background(Brush.linearGradient(focusGradient))
+                    .padding(vertical = 24.dp, horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text(
+                        when {
+                            snapshot.isRunning && pomodoroMode -> pomodoroPhaseLabel.uppercase()
+                            snapshot.isRunning -> "SESSION IN PROGRESS"
+                            snapshot.isCompleted && pomodoroMode -> "PHASE COMPLETE"
+                            snapshot.isCompleted -> "SESSION COMPLETE"
+                            else -> "READY WHEN YOU ARE"
+                        },
+                        color = Color(0xFFD5F8B7),
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.5.sp
+                    )
+                    Box(
+                        Modifier.size(252.dp).background(
+                            Brush.radialGradient(listOf(Color(0x553C8A32), Color(0x22264D25), Color.Transparent)),
+                            CircleShape
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(Modifier.size(224.dp)) {
+                            val strokeWidth = 9.dp.toPx()
+                            drawArc(trackColor.copy(alpha = 0.8f), -90f, 360f, false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+                            drawArc(progressColor, -90f, 360f * progress, false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(timeText, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                            Text("MINUTES LEFT", color = Color(0xFFB7D0B4), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
+                        }
+                    }
+                    if (!pomodoroMode) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            focusDurations.forEach { minutes ->
+                                FilterChip(
+                                    selected = selectedMinutes == minutes,
+                                    onClick = {
+                                        if (!snapshot.isRunning) {
+                                            selectedMinutes = minutes
+                                            store.reset(minutes * 60_000L)
+                                            snapshot = store.load()
+                                            remaining = snapshot.remainingMillis
+                                        }
+                                    },
+                                    label = { Text("$minutes min") },
+                                    enabled = !snapshot.isRunning
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("STRICT SESSION", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                            Text(
+                                if (strictModeEnabled && snapshot.isRunning) "Pause and reset are locked"
+                                else if (strictModeEnabled) "Lock controls when you start"
+                                else "Normal timer controls",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Switch(
+                            checked = strictModeEnabled,
+                            enabled = !snapshot.isRunning,
+                            onCheckedChange = { enabled ->
+                                store.setStrictModeEnabled(enabled)
+                                strictModeEnabled = store.isStrictModeEnabled()
+                            }
                         )
                     }
                     Text(
-                        "Open Focus advances automatically: focus → short break → focus → … → long break after ${pomodoroState.sessionsUntilLongBreak} rounds.",
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        "When active, Open Focus disables in-app pause and reset until the timer finishes. It cannot prevent force-stop, clearing app data, removing Accessibility access or restarting the phone.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (!pomodoroMode) {
+                        Text("SESSION LENGTH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = customMinutesText,
+                                onValueChange = { customMinutesText = it.filter(Char::isDigit).take(3) },
+                                modifier = Modifier.weight(1f),
+                                label = { Text("Custom minutes") },
+                                singleLine = true,
+                                enabled = !snapshot.isRunning
+                            )
+                            OutlinedButton(
+                                enabled = !snapshot.isRunning && (customMinutesText.toIntOrNull()?.let { it in 1..180 } == true),
+                                onClick = {
+                                    val minutes = customMinutesText.toIntOrNull() ?: return@OutlinedButton
+                                    selectedMinutes = minutes
+                                    store.reset(minutes * 60_000L)
+                                    snapshot = store.load()
+                                    remaining = snapshot.remainingMillis
+                                }
+                            ) { Text("Set") }
+                        }
+                    }
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !(snapshot.isRunning && strictModeEnabled),
+                        onClick = {
+                            if (snapshot.isRunning) {
+                                store.pause()
+                                snapshot = store.load()
+                                remaining = snapshot.remainingMillis
+                            } else if (Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else startOrResume()
+                        }
+                    ) {
+                        Text(
+                            when {
+                                snapshot.isRunning && strictModeEnabled -> "Strict session in progress"
+                                snapshot.isRunning -> "Pause session"
+                                snapshot.isCompleted && pomodoroMode -> "Start next phase"
+                                snapshot.isCompleted -> "Start again"
+                                pomodoroMode -> "Start $pomodoroPhaseLabel"
+                                else -> "Start focus session"
+                            }
+                        )
+                    }
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !(snapshot.isRunning && strictModeEnabled),
+                        onClick = {
+                            store.reset(selectedMinutes * 60_000L)
+                            if (pomodoroMode) {
+                                pomodoroStore.resetCycle()
+                                pomodoroState = pomodoroStore.load()
+                                selectedMinutes = pomodoroState.focusMinutes
+                                store.reset(pomodoroState.focusMinutes * 60_000L)
+                            }
+                            snapshot = store.load()
+                            remaining = snapshot.remainingMillis
+                        }
+                    ) { Text(if (pomodoroMode) "Reset Pomodoro cycle" else "Reset timer") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("WHAT ARE YOU WORKING ON?", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                    OutlinedTextField(
+                        value = intention,
+                        onValueChange = { intention = it.take(120) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("e.g. Revise quadratic equations") },
+                        singleLine = true,
+                        enabled = !snapshot.isRunning
+                    )
+                    Text(
+                        if (snapshot.isRunning) "Your intention is saved with this session. Pause to edit it before resuming."
+                        else "Your intention is saved with the completed session in local history. Selected apps are redirected during this timer when the Accessibility service is enabled.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("SESSION LOOK & SOUND", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                    Text("Choose your focus atmosphere.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("Forest", "Aurora", "Midnight").forEach { theme ->
+                            FilterChip(
+                                selected = selectedTheme == theme,
+                                onClick = {
+                                    selectedTheme = theme
+                                    focusUiPreferences.edit().putString("focus_theme", theme).apply()
+                                },
+                                label = { Text(theme) }
+                            )
+                        }
+                    }
+                    Text("FOCUS SOUNDS", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                    val sounds = FocusSound.entries
+                    val rows = sounds.chunked(4)
+                    rows.forEach { rowSounds ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowSounds.forEach { sound ->
+                                FilterChip(
+                                    selected = selectedSound == sound,
+                                    onClick = {
+                                        selectedSound = sound
+                                        soundStore.save(sound)
+                                    },
+                                    label = { Text("${sound.emoji} ${sound.label}") }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Sound preference is saved for your next session. Audio playback requires a media service integration not yet included in this build.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
 
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
-                .background(Brush.linearGradient(focusGradient))
-                .padding(vertical = 24.dp, horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Text(
-                    when {
-                        snapshot.isRunning && pomodoroMode -> pomodoroPhaseLabel.uppercase()
-                        snapshot.isRunning -> "SESSION IN PROGRESS"
-                        snapshot.isCompleted && pomodoroMode -> "PHASE COMPLETE"
-                        snapshot.isCompleted -> "SESSION COMPLETE"
-                        else -> "READY WHEN YOU ARE"
-                    },
-                    color = Color(0xFFD5F8B7),
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 1.5.sp
-                )
-                Box(
-                    Modifier.size(252.dp).background(
-                        Brush.radialGradient(listOf(Color(0x553C8A32), Color(0x22264D25), Color.Transparent)),
-                        CircleShape
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.size(224.dp)) {
-                        val strokeWidth = 9.dp.toPx()
-                        drawArc(trackColor.copy(alpha = 0.8f), -90f, 360f, false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-                        drawArc(progressColor, -90f, 360f * progress, false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(timeText, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
-                        Text("MINUTES LEFT", color = Color(0xFFB7D0B4), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
-                    }
-                }
-                if (!pomodoroMode) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        focusDurations.forEach { minutes ->
-                            FilterChip(
-                                selected = selectedMinutes == minutes,
-                                onClick = {
-                                    if (!snapshot.isRunning) {
-                                        selectedMinutes = minutes
-                                        store.reset(minutes * 60_000L)
-                                        snapshot = store.load()
-                                        remaining = snapshot.remainingMillis
-                                    }
-                                },
-                                label = { Text("$minutes min") },
-                                enabled = !snapshot.isRunning
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("STRICT SESSION", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                        Text(
-                            if (strictModeEnabled && snapshot.isRunning) "Pause and reset are locked"
-                            else if (strictModeEnabled) "Lock controls when you start"
-                            else "Normal timer controls",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Switch(
-                        checked = strictModeEnabled,
-                        enabled = !snapshot.isRunning,
-                        onCheckedChange = { enabled ->
-                            store.setStrictModeEnabled(enabled)
-                            strictModeEnabled = store.isStrictModeEnabled()
-                        }
-                    )
-                }
-                Text(
-                    "When active, Open Focus disables in-app pause and reset until the timer finishes. It cannot prevent force-stop, clearing app data, removing Accessibility access or restarting the phone.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                if (!pomodoroMode) {
-                    Text("SESSION LENGTH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = customMinutesText,
-                            onValueChange = { customMinutesText = it.filter(Char::isDigit).take(3) },
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Custom minutes") },
-                            singleLine = true,
-                            enabled = !snapshot.isRunning
-                        )
-                        OutlinedButton(
-                            enabled = !snapshot.isRunning && (customMinutesText.toIntOrNull()?.let { it in 1..180 } == true),
-                            onClick = {
-                                val minutes = customMinutesText.toIntOrNull() ?: return@OutlinedButton
-                                selectedMinutes = minutes
-                                store.reset(minutes * 60_000L)
-                                snapshot = store.load()
-                                remaining = snapshot.remainingMillis
-                            }
-                        ) { Text("Set") }
-                    }
-                }
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !(snapshot.isRunning && strictModeEnabled),
-                    onClick = {
-                        if (snapshot.isRunning) {
-                            store.pause()
-                            snapshot = store.load()
-                            remaining = snapshot.remainingMillis
-                        } else if (Build.VERSION.SDK_INT >= 33 &&
-                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else startOrResume()
-                    }
-                ) {
-                    Text(
-                        when {
-                            snapshot.isRunning && strictModeEnabled -> "Strict session in progress"
-                            snapshot.isRunning -> "Pause session"
-                            snapshot.isCompleted && pomodoroMode -> "Start next phase"
-                            snapshot.isCompleted -> "Start again"
-                            pomodoroMode -> "Start $pomodoroPhaseLabel"
-                            else -> "Start focus session"
-                        }
-                    )
-                }
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !(snapshot.isRunning && strictModeEnabled),
-                    onClick = {
-                        store.reset(selectedMinutes * 60_000L)
-                        if (pomodoroMode) {
-                            pomodoroStore.resetCycle()
-                            pomodoroState = pomodoroStore.load()
-                            selectedMinutes = pomodoroState.focusMinutes
-                            store.reset(pomodoroState.focusMinutes * 60_000L)
-                        }
-                        snapshot = store.load()
-                        remaining = snapshot.remainingMillis
-                    }
-                ) { Text(if (pomodoroMode) "Reset Pomodoro cycle" else "Reset timer") }
-            }
-        }
-
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("WHAT ARE YOU WORKING ON?", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
-                OutlinedTextField(
-                    value = intention,
-                    onValueChange = { intention = it.take(120) },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g. Revise quadratic equations") },
-                    singleLine = true,
-                    enabled = !snapshot.isRunning
-                )
-                Text(
-                    if (snapshot.isRunning) "Your intention is saved with this session. Pause to edit it before resuming."
-                    else "Your intention is saved with the completed session in local history. Selected apps are redirected during this timer when the Accessibility service is enabled.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = RoundedCornerShape(24.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SESSION LOOK & SOUND", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                Text("Choose your focus atmosphere.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Forest", "Aurora", "Midnight").forEach { theme ->
-                        FilterChip(
-                            selected = selectedTheme == theme,
-                            onClick = {
-                                selectedTheme = theme
-                                focusUiPreferences.edit().putString("focus_theme", theme).apply()
-                            },
-                            label = { Text(theme) }
-                        )
-                    }
-                }
-                Text("FOCUS SOUNDS", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
-                // Two rows of 4 sound chips
-                val sounds = FocusSound.entries
-                val rows = sounds.chunked(4)
-                rows.forEach { rowSounds ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rowSounds.forEach { sound ->
-                            FilterChip(
-                                selected = selectedSound == sound,
-                                onClick = {
-                                    selectedSound = sound
-                                    soundStore.save(sound)
-                                },
-                                label = { Text("${sound.emoji} ${sound.label}") }
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "Sound preference is saved for your next session. Audio playback requires a media service integration not yet included in this build.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+        // StrictModeGuard overlay — shown when back is pressed during a strict session
+        if (showStrictGuard) {
+            StrictModeGuardScreen(
+                remainingSeconds = (remaining / 1_000L).toInt(),
+                onForceQuit = { showStrictGuard = false },
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
