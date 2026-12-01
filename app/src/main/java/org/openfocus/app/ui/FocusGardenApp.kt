@@ -39,17 +39,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.openfocus.app.ui.screens.AdvancedAnalyticsScreen
 import org.openfocus.app.ui.screens.AppGardenScreen
+import org.openfocus.app.ui.screens.ExamCountdownScreen
+import org.openfocus.app.ui.screens.FocusGroupsLeaderboardScreen
 import org.openfocus.app.ui.screens.FocusRoomScreen
+import org.openfocus.app.ui.screens.FocusSoundPlayerScreen
 import org.openfocus.app.ui.screens.FocusTogetherScreen
 import org.openfocus.app.ui.screens.GrowthScreen
 import org.openfocus.app.ui.screens.InsightsScreen
 import org.openfocus.app.ui.screens.OnboardingScreen
 import org.openfocus.app.ui.screens.OverviewScreen
-import org.openfocus.app.ui.screens.PlannerScreen
 import org.openfocus.app.ui.screens.PermissionSetupScreen
+import org.openfocus.app.ui.screens.PlannerScreen
+import org.openfocus.app.ui.screens.ProPaywallScreen
+import org.openfocus.app.ui.screens.ReelsShortsBlockScreen
 import org.openfocus.app.ui.screens.ScheduleScreen
 import org.openfocus.app.ui.screens.SettingsScreen
+import org.openfocus.app.ui.screens.ThemeMotionPrefsScreen
+import org.openfocus.app.ui.screens.ThemePickerScreen
+import org.openfocus.app.ui.screens.WebsiteFilterScreen
 
 private data class MainDestination(val route: String, val label: String, val icon: ImageVector)
 
@@ -65,119 +74,124 @@ private val mainDestinations = listOf(
 fun FocusGardenApp() {
     val context = LocalContext.current
     val preferences = context.getSharedPreferences("app_onboarding", Context.MODE_PRIVATE)
+    val appPrefs = remember { AppPreferencesStore(context) }
     var onboarded by rememberSaveable { mutableStateOf(preferences.getBoolean("completed", false)) }
     var currentRoute by rememberSaveable { mutableStateOf("home") }
 
-    if (!onboarded) {
-        OnboardingScreen {
-            preferences.edit().putBoolean("completed", true).apply()
-            onboarded = true
-            currentRoute = "permissions"
-        }
-        return
-    }
+    // Resolve active theme
+    val activeTheme = try {
+        AppTheme.valueOf(appPrefs.theme().uppercase())
+    } catch (e: Exception) { AppTheme.AURORA_GREEN }
 
-    if (currentRoute == "permissions") {
-        PermissionSetupScreen {
-            preferences.edit().putBoolean("permissions_setup_seen", true).apply()
-            currentRoute = "home"
+    FocusGardenTheme(theme = activeTheme) {
+        if (!onboarded) {
+            OnboardingScreen {
+                preferences.edit().putBoolean("completed", true).apply()
+                onboarded = true
+                currentRoute = "permissions"
+            }
+            return@FocusGardenTheme
         }
-        return
-    }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                tonalElevation = 0.dp
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("◉", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (currentRoute == "permissions") {
+            PermissionSetupScreen {
+                preferences.edit().putBoolean("permissions_setup_seen", true).apply()
+                currentRoute = "home"
+            }
+            return@FocusGardenTheme
+        }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("◉", color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("Open Focus",
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.6).sp,
+                                    style = MaterialTheme.typography.titleLarge)
+                                Text("MAKE ROOM FOR WHAT MATTERS",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 8.sp, letterSpacing = 1.15.sp,
+                                    fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                "Open Focus",
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.6).sp,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                "MAKE ROOM FOR WHAT MATTERS",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 8.sp,
-                                letterSpacing = 1.15.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { currentRoute = "groups" }) {
-                            Icon(Icons.Outlined.Groups, contentDescription = "Focus together", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = { currentRoute = "settings" }) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { currentRoute = "leaderboard" }) {
+                                Icon(Icons.Outlined.Groups, contentDescription = "Leaderboard",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { currentRoute = "settings" }) {
+                                Icon(Icons.Outlined.Settings, contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
-            }
-        },
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 10.dp
-            ) {
-                mainDestinations.forEach { destination ->
-                    val selected = currentRoute == destination.route ||
-                        (destination.route == "apps" && currentRoute == "schedules") ||
-                        (destination.route == "insights" && currentRoute == "growth")
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { currentRoute = destination.route },
-                        icon = {
-                            Icon(
-                                destination.icon,
-                                contentDescription = destination.label
-                            )
-                        },
-                        label = {
-                            Text(
-                                destination.label,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 10.sp
-                            )
-                        }
-                    )
+            },
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 10.dp) {
+                    mainDestinations.forEach { destination ->
+                        val selected = currentRoute == destination.route ||
+                            (destination.route == "apps" && currentRoute in listOf("schedules","reels","website_filter")) ||
+                            (destination.route == "insights" && currentRoute in listOf("growth","analytics"))
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { currentRoute = destination.route },
+                            icon = { Icon(destination.icon, contentDescription = destination.label) },
+                            label = {
+                                Text(destination.label,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 10.sp)
+                            }
+                        )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        when (currentRoute) {
-            "home" -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
-            "focus" -> FocusRoomScreen(Modifier.padding(innerPadding))
-            "apps" -> AppGardenScreen(Modifier.padding(innerPadding)) { currentRoute = "schedules" }
-            "planner" -> PlannerScreen(Modifier.padding(innerPadding))
-            "schedules" -> ScheduleScreen(Modifier.padding(innerPadding)) { currentRoute = "apps" }
-            "insights" -> InsightsScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
-            "growth" -> GrowthScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
-            "groups" -> FocusTogetherScreen(Modifier.padding(innerPadding)) { focusIntention ->
-                context.getSharedPreferences("focus_ui_settings", Context.MODE_PRIVATE)
-                    .edit().putString("next_focus_intention", focusIntention).apply()
-                currentRoute = "focus"
+        ) { innerPadding ->
+            when (currentRoute) {
+                "home"             -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
+                "focus"            -> FocusRoomScreen(Modifier.padding(innerPadding))
+                "apps"             -> AppGardenScreen(Modifier.padding(innerPadding)) { currentRoute = "schedules" }
+                "planner"          -> PlannerScreen(Modifier.padding(innerPadding))
+                "schedules"        -> ScheduleScreen(Modifier.padding(innerPadding)) { currentRoute = "apps" }
+                "reels"            -> ReelsShortsBlockScreen(Modifier.padding(innerPadding))
+                "website_filter"   -> WebsiteFilterScreen(Modifier.padding(innerPadding))
+                "insights"         -> InsightsScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
+                "growth"           -> GrowthScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
+                "analytics"        -> AdvancedAnalyticsScreen(Modifier.padding(innerPadding))
+                "leaderboard"      -> FocusGroupsLeaderboardScreen(Modifier.padding(innerPadding))
+                "groups"           -> FocusTogetherScreen(Modifier.padding(innerPadding)) { intention ->
+                    context.getSharedPreferences("focus_ui_settings", Context.MODE_PRIVATE)
+                        .edit().putString("next_focus_intention", intention).apply()
+                    currentRoute = "focus"
+                }
+                "exam_countdown"   -> ExamCountdownScreen(Modifier.padding(innerPadding))
+                "focus_sounds"     -> FocusSoundPlayerScreen(Modifier.padding(innerPadding))
+                "theme_picker"     -> ThemePickerScreen(Modifier.padding(innerPadding))
+                "settings"         -> SettingsScreen(Modifier.padding(innerPadding))
+                "appearance"       -> ThemeMotionPrefsScreen(Modifier.padding(innerPadding))
+                "pro_paywall"      -> ProPaywallScreen(onUnlocked = { currentRoute = "home" },
+                                        onDismiss = { currentRoute = "home" },
+                                        modifier = Modifier.padding(innerPadding))
+                else               -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
             }
-            "settings" -> SettingsScreen(Modifier.padding(innerPadding))
-            else -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
         }
     }
 }
