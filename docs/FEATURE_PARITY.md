@@ -18,7 +18,8 @@ The web preview is a product-design review surface. It cannot validate Android s
 | Insights | Completed focus history plus optional last-24-hour Android app usage aggregates | In progress | Verify Usage Access consent, aggregation correctness, package-name visibility, local processing and export |
 | Planner | Local task creation, completion and deletion | In progress | Persistence and CRUD tests; priorities, routines, reminders and accessibility tests remain outstanding |
 | Growth & rewards | Streaks, milestones, weekly focus trends and transparent achievements | In progress | Deterministic rules, time-zone edge cases and non-manipulative mechanics need further verification |
-| Settings | Daily goal, privacy/about, local JSON export and confirmed local-data deletion | In progress | Verify exported JSON, complete preference deletion and onboarding restart on device; theme/motion preferences remain incomplete |
+| Settings — theme & motion | Theme picker (System/Dark/Light), reduce-motion toggle, daily study goal slider | Implemented | ThemeMotionPrefsScreen + AppPreferencesStore; persisted to SharedPreferences; wired into SettingsScreen |
+| Website Filter screen | Blocked domain list, quick presets (Instagram/TikTok/Twitter/Reddit/Facebook/YouTube etc.), add/remove dialog, VPN enable/disable with Android consent flow | Implemented | WebsiteFilterScreen + WebsiteFilterStore + WebsiteFilterVpnService + DnsPacketProcessor; AndroidManifest VPN service declaration added |
 
 ## Blocking and digital wellbeing
 
@@ -30,7 +31,7 @@ The web preview is a product-design review surface. It cannot validate Android s
 | Recurring weekly schedules and daily app limits | In progress | Local weekday/time evaluator supports overnight windows; per-app daily caps use Usage Access and cached Android usage totals. Test reboot, local time changes, overlapping schedules, permission revocation and boundaries |
 | Strict sessions | In progress | Strict mode disables in-app pause/reset until the timer finishes; it cannot prevent force-stop, app-data clearing, permission removal or device restart |
 | Usage analytics | In progress | User-granted Usage Access returns local foreground-time aggregates for the last 24 hours and supports per-app daily caps; verify aggregation and enforcement on device |
-| Website filtering | Planned | A local Android VPN service requires explicit system consent; explain conflicts and local-only processing |
+| Website filtering (VPN) | Implemented | Local Android VPN (WebsiteFilterVpnService) intercepts DNS queries; DnsPacketProcessor returns NXDOMAIN for blocked domains. User consent via VpnService.prepare(); no data leaves the device. Declared in AndroidManifest. Test: VPN consent flow, domain add/remove, service revocation, Doze, OEM battery policies |
 | Reels / Shorts / feed controls | In progress | Quick controls now pause supported social apps (Instagram, TikTok, YouTube and Snapchat) during active focus sessions/schedules; granular in-app feed blocking is not guaranteed across third-party apps |
 | Focus completion notification | In progress | Android 13+ notification permission requested in context; inexact alarm may be delayed; verify denied permission, Doze, reboot and OEM battery policies |
 
