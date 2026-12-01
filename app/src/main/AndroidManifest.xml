@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.BIND_DEVICE_ADMIN"
+        tools:ignore="ProtectedPermissions" />
     <!-- Usage Access is granted by the user in Android Settings, not at install time. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
@@ -35,6 +37,19 @@
         <receiver
             android:name=".focus.FocusTimerAlarmReceiver"
             android:exported="false" />
+
+        <!-- Device Admin receiver for uninstall prevention during strict sessions -->
+        <receiver
+            android:name=".admin.FocusDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".blocking.AppBlockingAccessibilityService"
