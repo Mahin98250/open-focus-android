@@ -964,6 +964,8 @@ private fun buildOpenFocusLocalExport(context: android.content.Context): String 
 private fun clearOpenFocusLocalData(context: android.content.Context) {
     // Cancel any scheduled completion alarm, including during a strict session.
     FocusTimerStore(context).clearForDataDeletion()
+    org.openfocus.app.focus.PomodoroStore(context).clearForDataDeletion()
+    org.openfocus.app.focus.FocusSoundStore(context).clearForDataDeletion()
     listOf(
         "app_onboarding",
         "app_block_rules",
@@ -975,6 +977,8 @@ private fun clearOpenFocusLocalData(context: android.content.Context) {
         "focus_session_history",
         "focus_timer",
         "planner_tasks",
-        "focus_ui_settings"
+        "focus_ui_settings",
+        "pomodoro",
+        "focus_sound"
     ).forEach { context.deleteSharedPreferences(it) }
 }

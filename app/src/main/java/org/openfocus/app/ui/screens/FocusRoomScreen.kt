@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.openfocus.app.focus.FocusTimerStore
 import org.openfocus.app.focus.FocusCompletionNotification
+import org.openfocus.app.focus.FocusSoundStore
+import org.openfocus.app.focus.FocusSound
+import org.openfocus.app.focus.PomodoroStore
+import org.openfocus.app.focus.PomodoroPhase
 
 private val focusDurations = listOf(25, 45, 60)
 
@@ -57,6 +62,9 @@ private val focusDurations = listOf(25, 45, 60)
 fun FocusRoomScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember { FocusTimerStore(context) }
+    val pomodoroStore = remember { PomodoroStore(context) }
+    val soundStore = remember { FocusSoundStore(context) }
+
     val initialSnapshot = remember(context) {
         val saved = store.load()
         val onboarding = context.getSharedPreferences("app_onboarding", android.content.Context.MODE_PRIVATE)
@@ -67,6 +75,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
             store.load()
         } else saved
     }
+
     var snapshot by remember { mutableStateOf(initialSnapshot) }
     var remaining by remember { mutableStateOf(snapshot.remainingMillis) }
     var selectedMinutes by remember { mutableIntStateOf((snapshot.totalDurationMillis / 60_000L).toInt()) }
@@ -83,23 +92,48 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
     val focusUiPreferences = remember(context) { context.getSharedPreferences("focus_ui_settings", Context.MODE_PRIVATE) }
     var selectedTheme by remember { mutableStateOf(focusUiPreferences.getString("focus_theme", "Forest") ?: "Forest") }
     var pomodoroMode by remember { mutableStateOf(false) }
-    val focusGradient = when (selectedTheme) {
-        "Aurora" -> listOf(Color(0xFF123A42), Color(0xFF101D29), Color(0xFF0B1017))
-        "Midnight" -> listOf(Color(0xFF292347), Color(0xFF17172D), Color(0xFF0B0D16))
-        else -> listOf(Color(0xFF24451F), Color(0xFF111D14), Color(0xFF0B110D))
-    }
+    var pomodoroState by remember { mutableStateOf(pomodoroStore.load()) }
+    var selectedSound by remember { mutableStateOf(soundStore.load()) }
 
+    // After a session completes in Pomodoro mode, automatically set up the next phase.
     LaunchedEffect(snapshot.isRunning, snapshot.endAtEpochMillis) {
         while (snapshot.isRunning) {
             delay(1_000L)
+            val prev = snapshot
             snapshot = store.load()
             remaining = snapshot.remainingMillis
             strictModeEnabled = store.isStrictModeEnabled()
-            if (snapshot.isCompleted && store.takeCompletionNotification()) FocusCompletionNotification.show(context)
+            if (snapshot.isCompleted && store.takeCompletionNotification()) {
+                FocusCompletionNotification.show(context)
+                if (pomodoroMode) {
+                    val nextPhase = if (pomodoroState.currentPhase == PomodoroPhase.FOCUS) {
+                        pomodoroStore.advanceAfterFocusRound()
+                    } else {
+                        pomodoroStore.advanceAfterBreak()
+                        PomodoroPhase.FOCUS
+                    }
+                    pomodoroState = pomodoroStore.load()
+                    val nextMinutes = when (nextPhase) {
+                        PomodoroPhase.FOCUS -> pomodoroState.focusMinutes
+                        PomodoroPhase.SHORT_BREAK -> pomodoroState.shortBreakMinutes
+                        PomodoroPhase.LONG_BREAK -> pomodoroState.longBreakMinutes
+                    }
+                    selectedMinutes = nextMinutes
+                    store.reset(nextMinutes * 60_000L)
+                    snapshot = store.load()
+                    remaining = snapshot.remainingMillis
+                }
+            }
         }
         remaining = snapshot.remainingMillis
         strictModeEnabled = store.isStrictModeEnabled()
         if (snapshot.isCompleted && store.takeCompletionNotification()) FocusCompletionNotification.show(context)
+    }
+
+    val focusGradient = when (selectedTheme) {
+        "Aurora" -> listOf(Color(0xFF123A42), Color(0xFF101D29), Color(0xFF0B1017))
+        "Midnight" -> listOf(Color(0xFF292347), Color(0xFF17172D), Color(0xFF0B0D16))
+        else -> listOf(Color(0xFF24451F), Color(0xFF111D14), Color(0xFF0B110D))
     }
 
     val totalMillis = snapshot.totalDurationMillis.coerceAtLeast(1L)
@@ -108,6 +142,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
     val timeText = "%02d:%02d".format(seconds / 60L, seconds % 60L)
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val progressColor = MaterialTheme.colorScheme.primary
+
     val startOrResume: () -> Unit = {
         if (snapshot.isCompleted || snapshot.remainingMillis <= 0L) {
             store.start(durationMillis = selectedMinutes * 60_000L, intention = intention.trim())
@@ -120,6 +155,12 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
         startOrResume()
     }
 
+    val pomodoroPhaseLabel = when (pomodoroState.currentPhase) {
+        PomodoroPhase.FOCUS -> "Focus round"
+        PomodoroPhase.SHORT_BREAK -> "Short break"
+        PomodoroPhase.LONG_BREAK -> "Long break"
+    }
+
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -130,10 +171,17 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
             Text("Lock in. Tune out.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
             Text("Make a little space for your most important work.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !pomodoroMode,
-                onClick = { if (!snapshot.isRunning) pomodoroMode = false },
+                onClick = {
+                    if (!snapshot.isRunning) {
+                        pomodoroMode = false
+                        pomodoroStore.setEnabled(false)
+                        pomodoroState = pomodoroStore.load()
+                    }
+                },
                 enabled = !snapshot.isRunning,
                 label = { Text("Timer") }
             )
@@ -142,22 +190,51 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                 onClick = {
                     if (!snapshot.isRunning) {
                         pomodoroMode = true
-                        selectedMinutes = 25
-                        store.reset(25 * 60_000L)
+                        pomodoroStore.setEnabled(true)
+                        pomodoroStore.resetCycle()
+                        pomodoroState = pomodoroStore.load()
+                        selectedMinutes = pomodoroState.focusMinutes
+                        store.reset(pomodoroState.focusMinutes * 60_000L)
                         snapshot = store.load()
                         remaining = snapshot.remainingMillis
                     }
                 },
                 enabled = !snapshot.isRunning,
-                label = { Text("Pomodoro · 25/5") }
+                label = { Text("Pomodoro") }
             )
         }
+
         if (pomodoroMode) {
-            Text(
-                "One 25-minute focus round. Plan a 5-minute rest after the round; automatic break cycling is not enabled yet.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("POMODORO CYCLE", color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(pomodoroPhaseLabel, color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Round ${pomodoroState.completedRoundsThisCycle + 1} of ${pomodoroState.sessionsUntilLongBreak} until long break",
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Text(
+                            "${pomodoroState.focusMinutes}/${pomodoroState.shortBreakMinutes}/${pomodoroState.longBreakMinutes}",
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        "Open Focus advances automatically: focus → short break → focus → … → long break after ${pomodoroState.sessionsUntilLongBreak} rounds.",
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
         }
 
         Box(
@@ -168,7 +245,13 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text(
-                    if (snapshot.isRunning) "SESSION IN PROGRESS" else if (snapshot.isCompleted) "SESSION COMPLETE" else "READY WHEN YOU ARE",
+                    when {
+                        snapshot.isRunning && pomodoroMode -> pomodoroPhaseLabel.uppercase()
+                        snapshot.isRunning -> "SESSION IN PROGRESS"
+                        snapshot.isCompleted && pomodoroMode -> "PHASE COMPLETE"
+                        snapshot.isCompleted -> "SESSION COMPLETE"
+                        else -> "READY WHEN YOU ARE"
+                    },
                     color = Color(0xFFD5F8B7),
                     style = MaterialTheme.typography.labelSmall,
                     letterSpacing = 1.5.sp
@@ -190,21 +273,23 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                         Text("MINUTES LEFT", color = Color(0xFFB7D0B4), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    focusDurations.forEach { minutes ->
-                        FilterChip(
-                            selected = selectedMinutes == minutes,
-                            onClick = {
-                                if (!snapshot.isRunning) {
-                                    selectedMinutes = minutes
-                                    store.reset(minutes * 60_000L)
-                                    snapshot = store.load()
-                                    remaining = snapshot.remainingMillis
-                                }
-                            },
-                            label = { Text("$minutes min") },
-                            enabled = !snapshot.isRunning
-                        )
+                if (!pomodoroMode) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        focusDurations.forEach { minutes ->
+                            FilterChip(
+                                selected = selectedMinutes == minutes,
+                                onClick = {
+                                    if (!snapshot.isRunning) {
+                                        selectedMinutes = minutes
+                                        store.reset(minutes * 60_000L)
+                                        snapshot = store.load()
+                                        remaining = snapshot.remainingMillis
+                                    }
+                                },
+                                label = { Text("$minutes min") },
+                                enabled = !snapshot.isRunning
+                            )
+                        }
                     }
                 }
             }
@@ -240,26 +325,28 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
-                Text("SESSION LENGTH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = customMinutesText,
-                        onValueChange = { customMinutesText = it.filter(Char::isDigit).take(3) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Custom minutes") },
-                        singleLine = true,
-                        enabled = !snapshot.isRunning
-                    )
-                    OutlinedButton(
-                        enabled = !snapshot.isRunning && (customMinutesText.toIntOrNull()?.let { it in 1..180 } == true),
-                        onClick = {
-                            val minutes = customMinutesText.toIntOrNull() ?: return@OutlinedButton
-                            selectedMinutes = minutes
-                            store.reset(minutes * 60_000L)
-                            snapshot = store.load()
-                            remaining = snapshot.remainingMillis
-                        }
-                    ) { Text("Set") }
+                if (!pomodoroMode) {
+                    Text("SESSION LENGTH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = customMinutesText,
+                            onValueChange = { customMinutesText = it.filter(Char::isDigit).take(3) },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Custom minutes") },
+                            singleLine = true,
+                            enabled = !snapshot.isRunning
+                        )
+                        OutlinedButton(
+                            enabled = !snapshot.isRunning && (customMinutesText.toIntOrNull()?.let { it in 1..180 } == true),
+                            onClick = {
+                                val minutes = customMinutesText.toIntOrNull() ?: return@OutlinedButton
+                                selectedMinutes = minutes
+                                store.reset(minutes * 60_000L)
+                                snapshot = store.load()
+                                remaining = snapshot.remainingMillis
+                            }
+                        ) { Text("Set") }
+                    }
                 }
                 Button(
                     modifier = Modifier.fillMaxWidth(),
@@ -280,7 +367,9 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                         when {
                             snapshot.isRunning && strictModeEnabled -> "Strict session in progress"
                             snapshot.isRunning -> "Pause session"
+                            snapshot.isCompleted && pomodoroMode -> "Start next phase"
                             snapshot.isCompleted -> "Start again"
+                            pomodoroMode -> "Start $pomodoroPhaseLabel"
                             else -> "Start focus session"
                         }
                     )
@@ -290,10 +379,16 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                     enabled = !(snapshot.isRunning && strictModeEnabled),
                     onClick = {
                         store.reset(selectedMinutes * 60_000L)
+                        if (pomodoroMode) {
+                            pomodoroStore.resetCycle()
+                            pomodoroState = pomodoroStore.load()
+                            selectedMinutes = pomodoroState.focusMinutes
+                            store.reset(pomodoroState.focusMinutes * 60_000L)
+                        }
                         snapshot = store.load()
                         remaining = snapshot.remainingMillis
                     }
-                ) { Text("Reset timer") }
+                ) { Text(if (pomodoroMode) "Reset Pomodoro cycle" else "Reset timer") }
             }
         }
 
@@ -316,12 +411,13 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                 )
             }
         }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SESSION LOOK", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                Text("SESSION LOOK & SOUND", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
                 Text("Choose your focus atmosphere.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("Forest", "Aurora", "Midnight").forEach { theme ->
@@ -335,18 +431,29 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                         )
                     }
                 }
-                androidx.compose.material3.Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("♫", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-                        Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Ambient sounds", fontWeight = FontWeight.SemiBold)
-                            Text("Audio playback is not connected in this build.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("FOCUS SOUNDS", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                // Two rows of 4 sound chips
+                val sounds = FocusSound.entries
+                val rows = sounds.chunked(4)
+                rows.forEach { rowSounds ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowSounds.forEach { sound ->
+                            FilterChip(
+                                selected = selectedSound == sound,
+                                onClick = {
+                                    selectedSound = sound
+                                    soundStore.save(sound)
+                                },
+                                label = { Text("${sound.emoji} ${sound.label}") }
+                            )
                         }
                     }
                 }
+                Text(
+                    "Sound preference is saved for your next session. Audio playback requires a media service integration not yet included in this build.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
     }
