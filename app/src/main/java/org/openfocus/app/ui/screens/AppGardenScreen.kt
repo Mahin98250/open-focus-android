@@ -21,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -135,8 +136,7 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("PROTECT YOUR ATTENTION", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
-            Text("Choose apps to pause.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text("Choose which apps take a pause during your focus sessions or recurring schedules.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Distraction controls", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
@@ -151,6 +151,14 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
             }
         }
         if (blockerMode == "Apps") {
+            var expanded by remember { mutableStateOf(false) }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                item {
+                    Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                        OutlinedButton(onClick={ expanded=!expanded },modifier=Modifier.fillMaxWidth()) {
+                            Text(if(expanded) "Hide permission setup" else if(serviceEnabled) "Blocking active · Review access" else "Set up blocking access")
+                        }
+                        if(expanded) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
@@ -244,6 +252,7 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                 }
             }
         }
+                        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -286,11 +295,9 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                 modifier = Modifier.padding(vertical = 12.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+        }
+                    }
+                }
                 items(filteredApps, key = { it.packageName }) { app ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Row(
@@ -362,16 +369,17 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                         }
                     }
                 }
-            }
-        }
+                item {
         Text(
             "The service detects selected foreground apps. If YouTube Study Mode is enabled, it also inspects visible YouTube video titles to apply your study rules. It does not read messages or keystrokes. Android versions and YouTube layout changes can affect detection.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
+                }
+            }
         } else if (blockerMode == "YouTube") {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
             ) {
@@ -575,3 +583,4 @@ private fun InstalledAppIcon(packageName: String, label: String) {
         Text(label.take(1).uppercase(), fontWeight = FontWeight.Bold)
     }
 }
+

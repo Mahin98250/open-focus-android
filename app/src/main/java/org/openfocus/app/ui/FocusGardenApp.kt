@@ -100,6 +100,10 @@ fun FocusGardenApp() {
             return@FocusGardenTheme
         }
 
+        if(currentRoute=="intro") {
+            OnboardingScreen(replay=true) { currentRoute="home" }
+            return@FocusGardenTheme
+        }
         if (currentRoute == "permissions") {
             PermissionSetupScreen {
                 preferences.edit().putBoolean("permissions_setup_seen", true).apply()
@@ -119,7 +123,9 @@ fun FocusGardenApp() {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NightLake(Modifier.size(40.dp).clip(RoundedCornerShape(15.dp)))
+                            androidx.compose.foundation.Image(
+                                painter=androidx.compose.ui.res.painterResource(org.openfocus.app.R.drawable.pip),
+                                contentDescription=null,modifier=Modifier.size(40.dp).clip(RoundedCornerShape(15.dp)))
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text("Open Focus",
                                     color = MaterialTheme.colorScheme.onBackground,

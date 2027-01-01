@@ -113,7 +113,7 @@ private val distractionWords = listOf(
 )
 
 @Composable
-fun OnboardingScreen(onComplete: () -> Unit) {
+fun OnboardingScreen(replay: Boolean = false, onComplete: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val appBlockStore = remember(context) { AppBlockStore(context) }
     val preferences = remember(context) { context.getSharedPreferences("app_onboarding", Context.MODE_PRIVATE) }
@@ -202,8 +202,8 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("YOUR SETUP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${page + 1} OF 8", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if(replay) "INTRODUCTION" else "YOUR SETUP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${page + 1} OF ${if(replay) 3 else 8}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Box(
                         Modifier.fillMaxWidth().height(6.dp)
@@ -434,13 +434,13 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                     onClick = {
                         if(page<3 || page==7) chime(context)
                         if (page == 3) scanComplete = true
-                        if (page == 7) finishSetup() else page += 1
+                        if(replay && page==2) onComplete() else if (page == 7) finishSetup() else page += 1
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
                     Text(
                         when (page) {
-                            in 0..2 -> welcomePages[page].action
+                            in 0..2 -> if(replay && page==2) "Back to home" else welcomePages[page].action
                             3 -> "Continue with selected apps"
                             4 -> "Set my goals"
                             5 -> "Continue"

@@ -24,6 +24,8 @@ internal fun NightLake(modifier: Modifier, scene: Int = 0, guide: Boolean = true
         2 -> listOf(Color(0xff0b0c28),Color(0xff283565),Color(0xff856fc1),Color(0xffc4bcff))
         else -> listOf(Color(0xff061422),Color(0xff103843),Color(0xff4ebd97),Color(0xffccff97))
     }
+    val veil = remember(scene) { Brush.verticalGradient(listOf(Color.Transparent,
+        colors.last().copy(.30f),Color.Transparent)) }
     Canvas(modifier) {
         val t=phase?.value ?: 0f
         val w=size.width
@@ -41,9 +43,10 @@ internal fun NightLake(modifier: Modifier, scene: Int = 0, guide: Boolean = true
         repeat(110) { i ->
             val x=i/109f
             val y=h*(.34f+.09f*sin(x*6+t)+.07f*sin(x*4-t))
-            val c=gleam.copy(alpha=.32f*sin(x*3.14159f).coerceAtLeast(0f))
-            drawRect(Brush.verticalGradient(listOf(Color.Transparent,c,Color.Transparent),y-h*.32f,y+h*.12f),
-                Offset(x*w,y-h*.32f),Size(w/109f+1f,h*.44f))
+            translate(left=x*w,top=y-h*.32f) {
+                drawRect(veil,topLeft=Offset.Zero,size=Size(w/109f+1f,h*.44f),
+                    alpha=sin(x*3.14159f).coerceAtLeast(0f))
+            }
         }
         val moon=Offset(w*(if(side) .82f else .74f),h*.22f)
         drawCircle(Brush.radialGradient(listOf(gleam.copy(.47f),Color.Transparent),moon,u*.26f),u*.26f,moon)

@@ -218,6 +218,9 @@ fun OverviewScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit) 
                 }
             }
         }
+        TextButton(onClick={onNavigate("intro")},modifier=Modifier.fillMaxWidth()) {
+            Text("Replay introduction")
+        }
         Spacer(Modifier.width(1.dp))
     }
 }
