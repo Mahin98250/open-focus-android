@@ -105,9 +105,9 @@ private val OpenFocusLight = lightColorScheme(
 
 enum class AppTheme(val displayName: String, val isPro: Boolean) {
     AURORA_GREEN("Aurora Green", false),
-    OCEAN_BLUE("Ocean Blue", true),
-    PURPLE_DUSK("Purple Dusk", true),
-    SUNSET_WARM("Sunset Warm", true),
+    OCEAN_BLUE("Ocean Blue", false),
+    PURPLE_DUSK("Purple Dusk", false),
+    SUNSET_WARM("Sunset Warm", false),
     LIGHT("Light Mode", false),
 }
 

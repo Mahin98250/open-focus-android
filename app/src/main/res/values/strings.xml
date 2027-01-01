@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Open Focus</string>
-    <string name="app_blocking_accessibility_description">Detects selected foreground apps. When YouTube Study Mode is enabled, it inspects visible YouTube video titles to apply study-only rules. It does not read messages or keystrokes.</string>
+    <string name="app_blocking_accessibility_description">Detects selected foreground apps. When YouTube Study Mode is enabled, it inspects visible YouTube video titles to apply study-only rules. Optional feed rules check visible control IDs in YouTube and Instagram and press Back on recognised short videos. It does not read messages or keystrokes.</string>
 </resources>

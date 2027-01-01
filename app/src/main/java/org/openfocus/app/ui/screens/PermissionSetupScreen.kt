@@ -112,7 +112,7 @@ fun PermissionSetupScreen(onContinue: () -> Unit) {
                     disclosurePreferences.edit().putBoolean("accessibility_disclosure_accepted", accepted).apply()
                 }
             )
-            Text("I understand that Open Focus uses Accessibility to detect selected apps and, only when enabled, inspect visible YouTube video titles. It does not read messages or keystrokes.",
+            Text("I understand that Open Focus uses Accessibility to detect selected apps and, only when enabled, inspect visible YouTube video titles. Optional feed rules check visible control IDs in YouTube and Instagram and press Back on recognised short videos. It does not read messages or keystrokes.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
 

@@ -198,6 +198,19 @@ fun OverviewScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit) 
                 OutlinedButton(onClick = { onNavigate("apps") }, modifier = Modifier.weight(1f)) { Text("App blocker") }
                 OutlinedButton(onClick = { onNavigate("planner") }, modifier = Modifier.weight(1f)) { Text("Study planner") }
             }
+            OutlinedButton(onClick = { onNavigate("device_time") }, modifier = Modifier.fillMaxWidth()) {
+                Text("Phone screen time  →")
+            }
+            listOf(
+                "analytics" to "Focus analytics", "exam_countdown" to "Exam countdown",
+                "focus_sounds" to "Focus sounds", "theme_picker" to "Colour themes"
+            ).chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    pair.forEach { (route, label) ->
+                        OutlinedButton(onClick = { onNavigate(route) }, modifier = Modifier.weight(1f)) { Text(label) }
+                    }
+                }
+            }
             OutlinedButton(onClick = { onNavigate("groups") }, modifier = Modifier.fillMaxWidth()) {
                 Text("Focus with friends  →")
             }

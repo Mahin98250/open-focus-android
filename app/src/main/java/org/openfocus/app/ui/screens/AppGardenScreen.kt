@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -168,7 +169,7 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                             Text("1. App blocking access", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                             Text(if (serviceEnabled) "✓ VERIFIED" else "NOT ENABLED", color = if (serviceEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         }
-                        Text(if (serviceEnabled) "Android confirms that Open Focus's Accessibility service is enabled." else "This lets Open Focus detect when one of your selected apps comes to the foreground. It does not read screen contents.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(if (serviceEnabled) "Android confirms that Open Focus's Accessibility service is enabled." else "This lets Open Focus detect when one of your selected apps comes to the foreground. Optional feed rules check visible control IDs and can press Back. Study Mode checks visible YouTube titles.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { showAccessibilitySteps = !showAccessibilitySteps }) {
                             Text(if (showAccessibilitySteps) "Hide step-by-step guide" else "Show me each step")
                         }
@@ -236,7 +237,7 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                         }
                     )
                     Text(
-                        "I understand that app blocking checks the foreground app, and YouTube Study Mode inspects visible YouTube video titles only when I turn it on. It does not read messages or keystrokes.",
+                        "Optional feed controls inspect visible control IDs in selected apps and press Back on short videos. I understand that app blocking checks the foreground app, and YouTube Study Mode inspects visible YouTube video titles only when I turn it on. It does not read messages or keystrokes.",
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -455,6 +456,8 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                 }
             }
         } else if (blockerMode == "Reels") {
+            Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            ReelsShortsBlockScreen()
             val supportedReelsApps = installedApps.filter { it.packageName in REELS_AND_SHORTS_PACKAGES }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -462,9 +465,9 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("SHORT-FORM DISTRACTIONS", color = MaterialTheme.colorScheme.primary,
+                    Text("WHOLE-APP RULES", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelSmall, letterSpacing = 1.3.sp)
-                    Text("Pause the endless scroll.", style = MaterialTheme.typography.headlineMedium,
+                    Text("Pause entire apps", style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold)
                     Text(
                         "Choose which social apps should be paused during focus sessions and active schedules. This blocks the whole app; it does not selectively hide individual Reels or Shorts inside third-party apps.",
@@ -501,6 +504,7 @@ fun AppGardenScreen(modifier: Modifier = Modifier, onSchedules: () -> Unit) {
                     Text("App blocking access must be enabled in the Apps tab. YouTube Study Mode can still allow videos classified as educational.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
+            }
             }
         } else {
             Card(

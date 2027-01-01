@@ -23,18 +23,14 @@ data class FeedControl(
 )
 
 val FEED_CONTROLS = listOf(
-    FeedControl("instagram_reels", "Instagram Reels", "📸", "Block the Reels tab while keeping DMs and posts"),
-    FeedControl("youtube_shorts", "YouTube Shorts", "▶️", "Block the Shorts shelf and feed, allow long-form videos"),
-    FeedControl("tiktok_feed", "TikTok For You", "🎵", "Block the For You feed — requires TikTok installed"),
-    FeedControl("snapchat_spotlight", "Snapchat Spotlight", "👻", "Block Spotlight while allowing Stories and Chat"),
-    FeedControl("facebook_reels", "Facebook Reels", "📘", "Block Facebook Reels in the main feed"),
-    FeedControl("twitter_explore", "Twitter/X Explore", "🐦", "Block the Explore trending tab"),
+    FeedControl("instagram_reels", "Instagram Reels", "📸", "Leave the full-screen Reels viewer"),
+    FeedControl("youtube_shorts", "YouTube Shorts", "▶️", "Leave the Shorts player without blocking regular videos")
 )
 
 @Composable
 fun ReelsShortsBlockScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("reels_block", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("feed_controls_v2", Context.MODE_PRIVATE) }
     val states = remember {
         mutableStateMapOf<String, Boolean>().apply {
             FEED_CONTROLS.forEach { ctrl ->
@@ -49,8 +45,8 @@ fun ReelsShortsBlockScreen(modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier = modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
+        modifier = modifier.fillMaxWidth()
+
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
@@ -63,8 +59,8 @@ fun ReelsShortsBlockScreen(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "Block infinite-scroll feeds while leaving the rest of each app usable. " +
-            "Requires Accessibility Service permission.",
+            "While enabled, Open Focus checks visible control IDs and selected tabs in the chosen apps and presses Back when it recognises a short video player. It does not save screen contents. " +
+            "Enable Accessibility under Apps. These rules apply all day and may miss some versions. Whole-app limits still apply.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp
         )
         Spacer(Modifier.height(16.dp))

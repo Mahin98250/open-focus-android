@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,7 +53,7 @@ import org.openfocus.app.ui.screens.OnboardingScreen
 import org.openfocus.app.ui.screens.OverviewScreen
 import org.openfocus.app.ui.screens.PermissionSetupScreen
 import org.openfocus.app.ui.screens.PlannerScreen
-import org.openfocus.app.ui.screens.ProPaywallScreen
+import org.openfocus.app.ui.screens.DeviceTimeScreen
 import org.openfocus.app.ui.screens.ReelsShortsBlockScreen
 import org.openfocus.app.ui.screens.ScheduleScreen
 import org.openfocus.app.ui.screens.SettingsScreen
@@ -78,6 +79,9 @@ fun FocusGardenApp() {
     var onboarded by rememberSaveable { mutableStateOf(preferences.getBoolean("completed", false)) }
     var currentRoute by rememberSaveable { mutableStateOf("home") }
 
+    androidx.activity.compose.BackHandler(enabled = onboarded && currentRoute !in listOf("home", "permissions")) {
+        currentRoute = "home"
+    }
     // Resolve active theme
     val activeTheme = try {
         AppTheme.valueOf(appPrefs.theme().uppercase())
@@ -171,7 +175,7 @@ fun FocusGardenApp() {
                 "apps"             -> AppGardenScreen(Modifier.padding(innerPadding)) { currentRoute = "schedules" }
                 "planner"          -> PlannerScreen(Modifier.padding(innerPadding))
                 "schedules"        -> ScheduleScreen(Modifier.padding(innerPadding)) { currentRoute = "apps" }
-                "reels"            -> ReelsShortsBlockScreen(Modifier.padding(innerPadding))
+                "reels"            -> AppGardenScreen(Modifier.padding(innerPadding)) { currentRoute = "schedules" }
                 "website_filter"   -> WebsiteFilterScreen(Modifier.padding(innerPadding))
                 "insights"         -> InsightsScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
                 "growth"           -> GrowthScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
@@ -187,9 +191,7 @@ fun FocusGardenApp() {
                 "theme_picker"     -> ThemePickerScreen(Modifier.padding(innerPadding))
                 "settings"         -> SettingsScreen(Modifier.padding(innerPadding))
                 "appearance"       -> ThemeMotionPrefsScreen(Modifier.padding(innerPadding))
-                "pro_paywall"      -> ProPaywallScreen(onUnlocked = { currentRoute = "home" },
-                                        onDismiss = { currentRoute = "home" },
-                                        modifier = Modifier.padding(innerPadding))
+                "device_time" -> DeviceTimeScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
                 else               -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
             }
         }

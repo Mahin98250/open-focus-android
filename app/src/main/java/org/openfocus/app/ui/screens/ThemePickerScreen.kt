@@ -36,7 +36,7 @@ data class ThemeCard(
 val themeCards = listOf(
     ThemeCard(AppTheme.AURORA_GREEN,
         listOf(Color(0xFF080D12), Color(0xFF0A1A14)), Color(0xFFC3F36B),
-        "Deep green aurora — the classic Regain look"),
+        "Deep green aurora — bright accents on dark surfaces"),
     ThemeCard(AppTheme.OCEAN_BLUE,
         listOf(Color(0xFF07101A), Color(0xFF0E1D2E)), Color(0xFF7DD3FC),
         "Deep ocean blue for calm night sessions"),
@@ -80,7 +80,7 @@ fun ThemePickerScreen(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onBackground)
         }
         Spacer(Modifier.height(4.dp))
-        Text("Pro themes unlock richer colour palettes across the whole app.",
+        Text("All colour palettes are free.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
 

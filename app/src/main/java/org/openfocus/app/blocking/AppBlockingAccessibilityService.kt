@@ -82,6 +82,41 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         }
     }
 
+    private val feeds by lazy { getSharedPreferences("feed_controls_v2", Context.MODE_PRIVATE) }
+    private var lastFeedExit = -3000L
+    private var lastFeedScan = -300L
+
+    // Only visible resource IDs and selection flags. Never collect node text or save a tree.
+    private fun exitRestrictedFeed(pkg: String, windowChanged: Boolean): Boolean {
+        val key = FeedRules.key(pkg) ?: return false
+        if (!feeds.getBoolean(key, false)) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastFeedExit < 2500L || (!windowChanged && now - lastFeedScan < 200L)) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != pkg) return false
+        lastFeedScan = now
+        val queue = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_ACCESSIBILITY_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.packageName?.toString() != pkg) continue
+            if (FeedRules.matches(pkg, node.viewIdResourceName, node.isVisibleToUser, node.isSelected)) {
+                lastFeedExit = now
+                if (performGlobalAction(GLOBAL_ACTION_BACK)) {
+                    android.widget.Toast.makeText(this, "Short video feed paused", android.widget.Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                return false
+            }
+            for (i in 0 until minOf(node.childCount, MAX_ACCESSIBILITY_NODES - visited - queue.size)) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return false
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val foregroundPackage = event.packageName?.toString() ?: return
@@ -90,6 +125,9 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         // remove the blocker immediately, letting the selected game continue opening.
         // Ignore our own overlay/app windows; only evaluate other foreground apps.
         if (foregroundPackage == packageName) return
+
+        if (blockerOverlay == null && exitRestrictedFeed(foregroundPackage,
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
 
         var youtubeStudyContentAllowed = false
         if (youtubeStudyOverlay && foregroundPackage != YOUTUBE_PACKAGE) {
