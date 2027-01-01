@@ -24,18 +24,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.openfocus.app.focus.FocusSoundStore
+import org.openfocus.app.focus.FocusSound
 
-data class SoundOption(val key: String, val label: String, val emoji: String, val description: String, val isPro: Boolean = false)
+data class SoundOption(val key: FocusSound, val label: String, val emoji: String, val description: String, val isPro: Boolean = false)
 
 val FOCUS_SOUNDS = listOf(
-    SoundOption("none",     "None",        "🔇", "Silent focus"),
-    SoundOption("rain",     "Rain",        "🌧️", "Gentle rainfall"),
-    SoundOption("lofi",     "Lo-fi",       "🎵", "Chill beats", isPro = true),
-    SoundOption("whitenoise","White Noise","〰️", "Steady static"),
-    SoundOption("nature",   "Nature",      "🌿", "Birds & leaves"),
-    SoundOption("space",    "Space",       "🌌", "Cosmic ambience", isPro = true),
-    SoundOption("binaural", "Binaural",    "🧠", "Focus frequencies", isPro = true),
-    SoundOption("cafe",     "Café",        "☕", "Coffee shop hum"),
+    SoundOption(FocusSound.NONE,     "None",        "🔇", "Silent focus"),
+    SoundOption(FocusSound.RAIN,     "Rain",        "🌧️", "Gentle rainfall"),
+    SoundOption(FocusSound.LOFI,     "Lo-fi",       "🎵", "Chill beats"),
+    SoundOption(FocusSound.WHITE_NOISE,"White Noise","〰️", "Steady static"),
+    SoundOption(FocusSound.NATURE,   "Nature",      "🌿", "Birds & leaves"),
+    SoundOption(FocusSound.SPACE,    "Space",       "🌌", "Cosmic ambience"),
+    SoundOption(FocusSound.BINAURAL, "Binaural",    "🧠", "Focus frequencies"),
+    SoundOption(FocusSound.CAFE,     "Café",        "☕", "Coffee shop hum"),
 )
 
 @Composable
@@ -76,11 +77,11 @@ fun FocusSoundPlayerScreen(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onBackground)
         }
         Spacer(Modifier.height(4.dp))
-        Text("Science-backed ambient sounds to help you enter flow state.",
+        Text("Save your sound preference. Audio playback is not available in this build.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         // Waveform visualiser (shown when a sound is active)
-        if (selected != "none") {
+        if (selected != FocusSound.NONE) {
             Spacer(Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -100,7 +101,7 @@ fun FocusSoundPlayerScreen(modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Now playing: ${FOCUS_SOUNDS.find { it.key == selected }?.label ?: selected}",
+                "Selected: ${FOCUS_SOUNDS.find { it.key == selected }?.label ?: selected}",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),

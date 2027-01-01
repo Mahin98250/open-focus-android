@@ -89,7 +89,7 @@ fun StrictModeGuardScreen(
             }
 
             Text(
-                ""The secret of getting ahead is getting started." — Mark Twain",
+                "Start with one small task.",
                 fontSize = 12.sp,
                 color = Color(0xFF40504F),
                 textAlign = TextAlign.Center,
