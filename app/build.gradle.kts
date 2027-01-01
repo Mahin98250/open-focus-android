@@ -20,7 +20,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            // Keep native previews separate from the earlier debug install and its local data.
+            applicationIdSuffix = ".preview"
             versionNameSuffix = "-debug"
         }
         release {
