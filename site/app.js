@@ -50,14 +50,14 @@
   let intro = 0;
 
   function renderScanner() {
-    let html = "<div class='scan-summary'><span class='scan-pulse'>✦</span><div><strong>PREVIEW SCANNER</strong><small>8 sample apps · 6 suggested distractions</small></div><span class='preview-tag'>DEMO</span></div>";
-    html += "<p class='question-note'>The web preview cannot inspect your phone. This is a sample scan so you can try the flow. The Android app will scan installed launcher apps locally.</p>";
+    let html = "<div class='scan-summary'><span class='scan-pulse'>✦</span><div><strong>LINK SHORTCUTS</strong><small>Choose your distractions</small></div><span class='preview-tag'>LOCAL</span></div>";
+    html += "<p class='question-note'>Choose links to pause inside Open Focus. Your installed apps stay private and unaffected.</p>";
     html += "<div class='scan-actions'><button type='button' class='text-button' id='selectSuggested'>Select suggestions</button><button type='button' class='text-button' id='clearSelected'>Clear</button></div><div class='scan-app-list'>";
     html += previewApps.map(function(app) {
       const selected = setup.blockedApps.includes(app.name);
       return "<button type='button' class='scan-app " + (selected ? "selected" : "") + "' data-scan-app='" + app.name + "'><span class='scan-app-icon " + app.logo + "'><img src='./assets/brands/" + app.logo + ".svg' alt='' aria-hidden='true'></span><span class='scan-app-copy'><strong>" + app.name + "</strong><small>" + app.category + "</small></span><span class='scan-check'>" + (selected ? "✓" : "+") + "</span></button>";
     }).join("");
-    html += "</div><p class='question-note'>Blocking Instagram pauses the whole app, not only Reels. Blocking YouTube pauses the whole app, not only Shorts.</p>";
+    html += "</div><p class='question-note'>You can change this list at any time.</p>";
     return html;
   }
 
@@ -118,7 +118,7 @@
       eyebrow = "YOUR PLAN IS TAKING ROOT";
       title = "A little more room for what matters.";
       description = "Your starting plan is ready. You can update every choice later.";
-      html = "<div class='summary-card'><div><span>Daily study goal</span><strong>" + setup.studyHours.toFixed(1) + " hours</strong></div><div><span>Daily phone use estimate</span><strong>" + setup.screenHours + " hours</strong></div><div><span>Focus session</span><strong>" + setup.focusMinutes + " minutes</strong></div><div><span>Apps on pause list</span><strong>" + setup.blockedApps.length + "</strong></div><div><span>Your priorities</span><strong>" + setup.priorities.length + " selected</strong></div></div><p class='question-note'>This browser preview only simulates app selection. Real Android blocking requires you to enable the app's Accessibility service yourself.</p>";
+      html = "<div class='summary-card'><div><span>Daily study goal</span><strong>" + setup.studyHours.toFixed(1) + " hours</strong></div><div><span>Daily phone use estimate</span><strong>" + setup.screenHours + " hours</strong></div><div><span>Focus session</span><strong>" + setup.focusMinutes + " minutes</strong></div><div><span>Apps on pause list</span><strong>" + setup.blockedApps.length + "</strong></div><div><span>Your priorities</span><strong>" + setup.priorities.length + " selected</strong></div></div><p class='question-note'>Only links launched from Open Focus can be paused.</p>";
       action = "Enter my focus space";
     }
 
@@ -209,7 +209,7 @@
     if (!target) return;
     $$(".page").forEach(node => node.classList.toggle("active", node === target));
     $$("[data-page]").forEach(node => node.classList.toggle("active", node.dataset.page === page));
-    const labels = { home: "Overview", focus: "Focus room", block: "App blocking", schedule: "Schedules", insights: "Insights", planner: "My planner", rewards: "Growth & rewards", settings: "Settings" };
+    const labels = { home: "Overview", focus: "Focus room", block: "Link limits", schedule: "Schedules", insights: "Insights", planner: "My planner", rewards: "Growth & rewards", settings: "Settings" };
     $("#pageCrumb").textContent = labels[page] || "Overview";
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -227,9 +227,10 @@
     appTiles.forEach(tile => {
       const selected = blocked.includes(tile.dataset.app);
       tile.classList.toggle("selected", selected);
-      $(".tile-state", tile).textContent = selected ? "Blocked ✓" : "Allowing";
+      $(".tile-state", tile).textContent = selected ? "Selected ✓" : "Off";
     });
-    $("#blockedCount").textContent = blocked.length + " apps taking a pause";
+    $("#blockedCount").textContent = blocked.length + " links selected";
+    $(".block-big-number").firstChild.textContent = String(blocked.length).padStart(2,"0");
     const count = $(".nav-count");
     if (count) count.textContent = blocked.length;
     save({ blockedApps: blocked });
@@ -239,7 +240,7 @@
     blocked = blocked.includes(app) ? blocked.filter(value => value !== app) : [...blocked, app];
     renderBlocked();
     updateDashboard();
-    toast(blocked.includes(app) ? app + " added to your block list" : app + " removed from your block list");
+    toast(blocked.includes(app) ? app + " added to your pause list" : app + " removed from your pause list");
   }));
   renderBlocked();
 
@@ -256,7 +257,7 @@
 
   if (running) {
     remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-    if (remaining === 0) running = false;
+    
   }
 
   function persistTimer() {
@@ -272,6 +273,9 @@
     return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   }
   function paintTimer() {
+    $(".orb-center small").textContent = formatTime(remaining);
+    $$(".flow-step b").forEach((b,i)=> b.textContent = formatTime((i===1?5:setup.focusMinutes)*60));
+    $(".flow-step small").textContent = setup.focusMinutes + " minutes of deep work";
     $("#timerValue").textContent = formatTime(remaining);
     $("#timerLabel").textContent = mode === "focus" ? "FOCUS SESSION" : mode === "short" ? "SHORT BREAK" : "LONG BREAK";
     $("#timerStatus").textContent = running ? "You're in your focus flow" : remaining === 0 ? "Session complete. Beautiful work." : "Ready when you are";
@@ -293,6 +297,8 @@
     paintTimer();
   }
   function finishTimer() {
+    const completedAt = endAt;
+    if (read().timerEndAt !== endAt) {clearInterval(interval); location.reload(); return;}
     running = false;
     endAt = null;
     remaining = 0;
@@ -301,12 +307,12 @@
     persistTimer();
     if (mode === "focus") {
       const sessions = Array.isArray(read().previewSessions) ? read().previewSessions : [];
-      sessions.push({ completedAt: Date.now(), durationMinutes: duration });
-      save({ previewSessions: sessions.slice(-500) });
+      sessions.push({ completedAt, durationMinutes: duration, intention: intent.value });
+      save({ previewSessions: sessions });
     }
     updateDashboard();
     paintTimer();
-    toast("Session complete. Take a gentle break.");
+    afterSession(completedAt);
   }
   function tickTimer() {
     if (!running || !endAt) return;
@@ -314,7 +320,6 @@
     if (remaining === 0) finishTimer();
     else {
       paintTimer();
-      persistTimer();
     }
   }
   function startTimer() {
@@ -329,7 +334,7 @@
   function setMode(nextMode) {
     pauseTimer();
     mode = nextMode;
-    duration = modes[nextMode];
+    duration = nextMode === "focus" ? setup.focusMinutes : modes[nextMode];
     remaining = duration * 60;
     persistTimer();
     paintTimer();
@@ -347,6 +352,8 @@
       duration = Number(button.dataset.minutes);
     }
     pauseTimer();
+    setup.focusMinutes = duration;
+    save({focusMinutes: duration});
     mode = "focus";
     remaining = duration * 60;
     persistTimer();
@@ -361,10 +368,7 @@
     toast("Timer reset");
   });
   paintTimer();
-  if (running) {
-    interval = setInterval(tickTimer, 500);
-    tickTimer();
-  }
+
 
   // Personal planner — tasks remain in localStorage between preview visits.
   const taskList = $("#taskList");
@@ -540,7 +544,7 @@
       if (blocked.length === 0) {
         const empty = document.createElement("p");
         empty.className = "empty-note";
-        empty.textContent = "Your pause list is empty. Choose apps in the app blocking.";
+        empty.textContent = "Your pause list is empty. Choose shortcuts in Link limits.";
         selectedApps.append(empty);
       } else {
         blocked.forEach(app => {
@@ -563,7 +567,7 @@
           const title = document.createElement("strong");
           title.textContent = app;
           const detail = document.createElement("small");
-          detail.textContent = "Selected for your preview block list";
+          detail.textContent = "Selected for your pause list";
           body.append(title, detail);
           row.append(symbol, body);
           selectedApps.append(row);
@@ -609,7 +613,7 @@
     const input = $("#newTask");
     const title = input.value.trim();
     if (!title) return;
-    tasks.push({ id: String(Date.now()), title, detail: "Personal · No time set", time: "Today", completed: false });
+    tasks.push({ id: String(Date.now()), title, detail: $("#due").value || "No deadline", time: "Study", completed: false });
     input.value = "";
     renderTasks();
     toast("A new step has been added");
@@ -661,22 +665,20 @@
       schedule.enabled = input.checked;
       save({ customSchedules });
     });
+    const remove = document.createElement("button");
+    remove.className="subtle-link";
+    remove.textContent="Delete";
+    remove.onclick=()=>{
+      customSchedules=customSchedules.filter(item=>item!==schedule);
+      save({customSchedules});
+      row.remove();
+      refresh();
+    };
+    info.append(remove);
     row.append(symbol, info, label);
     scheduleMain.append(row);
   }
   customSchedules.forEach(renderCustomSchedule);
-  $("#addSchedule").addEventListener("click", () => {
-    const title = prompt("Name this focus schedule:");
-    if (!title || !title.trim()) return;
-    const details = prompt("When should it run? Example: Weekdays · 4:00 PM – 6:00 PM", "Weekdays · 4:00 PM – 6:00 PM");
-    if (!details || !details.trim()) return;
-    const schedule = { id: "custom-" + Date.now(), title: title.trim(), details: details.trim(), enabled: true };
-    customSchedules.push(schedule);
-    renderCustomSchedule(schedule);
-    save({ customSchedules });
-    toast("Your preview schedule was added");
-  });
-
   // Preferences and data export.
   const goalSlider = $("#settingsStudyGoal");
   if (goalSlider) {
@@ -714,14 +716,11 @@
       input.checked = Boolean(read().gentleReminders);
       input.addEventListener("change", () => {
         save({ gentleReminders: input.checked });
-        toast("Browser reminder delivery is not enabled in this preview");
+        if(input.checked) requestAlerts();
       });
-    } else if (label === "Dark appearance") {
-      input.checked = true;
-      input.addEventListener("change", () => {
-        input.checked = true;
-        toast("The native light theme is a separate design milestone");
-      });
+    } else if (label === "Keep display awake") {
+      input.checked = !!read().awake;
+      input.onchange=()=>{save({awake:input.checked}); syncWake();};
     }
   });
 
@@ -730,20 +729,193 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "open-focus-preview-data.json";
+    link.download = "open-focus-data.json";
     link.click();
     URL.revokeObjectURL(url);
-    toast("Your preview data export is ready");
+    toast("Your data export is ready");
   });
   $("#clearData").addEventListener("click", () => {
-    if (!confirm("Clear your locally saved preview choices?")) return;
+    if (!confirm("Clear your all local sessions, tasks and settings?")) return;
     localStorage.removeItem(storageKey);
     window.location.reload();
   });
 
   // Installable/offline shell for GitHub Pages.
-  if ("serviceWorker" in navigator && window.location.protocol === "https:") {
+  if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  window.addEventListener("beforeunload", () => clearInterval(interval));
+  const sheet = $("#sheet");
+  function ask(title, fields, submit, action="Save") {
+    $("#sheetTitle").textContent=title;
+    $("#fields").innerHTML=fields;
+    $("#accept").textContent=action;
+    sheet.returnValue="";
+    sheet.onclose=()=>{ if(sheet.returnValue==="ok") submit(new FormData($("form",sheet))); };
+    sheet.showModal();
+  }
+  let promptInstall;
+  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptInstall=e;});
+  $("#install").hidden=matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+  window.addEventListener("appinstalled",()=>$("#install").hidden=true);
+  $("#install").onclick=async()=>{
+    if(promptInstall){await promptInstall.prompt();promptInstall=null;return;}
+    ask("Install Open Focus","<p>Android · Open this page in Chrome, tap ⋮ → Add to Home screen → Install.</p><p>iPhone · Open in Safari, tap Share → Add to Home Screen.</p><p>Desktop · Use the install icon in Chrome or Edge if available.</p>",()=>{},"Done");
+  };
+  let audio, wake;
+  $("#chime").checked=!!read().chime;
+  $("#chime").onchange=e=>save({chime:e.target.checked});
+  document.addEventListener("click",()=>{
+    if($("#chime").checked && window.AudioContext){
+      audio ||= new AudioContext();
+      audio.resume().catch(()=>{});
+    }
+    syncWake();
+  });
+  async function syncWake(){
+    if(!running || !read().awake || document.hidden){await wake?.release();return;}
+    if(!navigator.wakeLock){toast("Screen wake lock unavailable");return;}
+    if(!wake || wake.released){
+      try{wake=await navigator.wakeLock.request("screen");}catch{toast("Unable to keep screen awake");}
+    }
+  }
+  async function requestAlerts(){
+    if(!window.Notification || await Notification.requestPermission()!=="granted")
+      toast("Reminders will appear inside Open Focus");
+  }
+  function alertUser(message){
+    toast(message);
+    if(read().gentleReminders && window.Notification?.permission==="granted" && navigator.serviceWorker)
+      navigator.serviceWorker.ready.then(reg=>reg.showNotification("Open Focus",{body:message,icon:"./icon-192.png"})).catch(()=>{});
+  }
+  $(".session-card").insertAdjacentHTML("beforeend",'<label class="cycle"><input type="checkbox" id="cycle"> Alternate focus and breaks automatically</label><small id="round"></small>');
+  $("#cycle").checked=!!read().cycle;
+  $("#cycle").onchange=e=>save({cycle:e.target.checked});
+  function afterSession(lastDeadline){
+    if(audio && $("#chime").checked){
+      const tone=audio.createOscillator(), gain=audio.createGain();
+      tone.frequency.value=660;
+      gain.gain.setValueAtTime(.12,audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+1);
+      tone.connect(gain).connect(audio.destination);
+      tone.start();tone.stop(audio.currentTime+1);
+    }
+    const focusDone=mode==="focus";
+    if(focusDone) save({round:((read().round||0)+1)%4});
+    alertUser(focusDone?"Focus complete. Time for a break.":"Break complete. Ready to focus?");
+    if($("#cycle").checked && !document.hidden && Date.now()-lastDeadline<5000){
+      setMode(focusDone?(read().round===0?"long":"short"):"focus");
+      startTimer();
+    }
+    syncWake();
+    refresh();
+  }
+  const defaults=[
+    {id:"morning",title:"Morning deep work",days:"12345",start:"07:00",end:"09:00"},
+    {id:"evening",title:"Evening study time",days:"1234",start:"18:00",end:"20:00"},
+    {id:"sleep",title:"Sleep & unwind",days:"0123456",start:"22:00",end:"06:00"}
+  ];
+  function activeAt(rule,date){
+    const time=String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0");
+    const overnight=rule.start>rule.end;
+    const day=(date.getDay()+(overnight && time<rule.end?6:0))%7;
+    return rule.days.includes(String(day)) && (overnight ? time>=rule.start || time<rule.end : time>=rule.start && time<rule.end);
+  }
+  function activeRules(now){
+    return [...defaults,...customSchedules].filter(rule=>rule.days &&
+      document.querySelector('[data-schedule-id="'+rule.id+'"] input')?.checked && activeAt(rule,now));
+  }
+  $("#addSchedule").onclick=()=>ask("New focus window",`
+    <label>Name<input name="title" required maxlength="60" pattern=".*\\S.*"></label>
+    <label>Repeat<select name="days"><option value="0123456">Every day</option><option value="12345">Weekdays</option><option value="06">Weekends</option>
+    ${"Sun Mon Tue Wed Thu Fri Sat".split(" ").map((d,i)=>'<option value="'+i+'">'+d+'</option>').join("")}</select></label>
+    <label>From<input type="time" name="start" required value="16:00"></label>
+    <label>Until<input type="time" name="end" required value="18:00"></label>`,data=>{
+    const rule=Object.fromEntries(data);
+    if(rule.start===rule.end)return toast("Choose different start and end times");
+    rule.details=$("#fields select").selectedOptions[0].text+" · "+rule.start+" – "+rule.end;
+    rule.id="custom-"+Date.now();
+    rule.enabled=true;
+    customSchedules.push(rule);
+    save({customSchedules});
+    renderCustomSchedule(rule);
+    refresh();
+  });
+  const sites={Instagram:"instagram.com",YouTube:"youtube.com",Snapchat:"snapchat.com",Facebook:"facebook.com",TikTok:"tiktok.com",X:"x.com",Reddit:"reddit.com",Discord:"discord.com",Netflix:"netflix.com",Pinterest:"pinterest.com"};
+  $("#page-block").insertAdjacentHTML("beforeend",'<article class="panel extra"><h2>Open a link</h2><p>Daily limits count launches here only. Selected links also pause during active schedules and focus sessions.</p><div id="links"></div></article>');
+  $("#page-insights").insertAdjacentHTML("beforeend",'<article class="panel extra"><h2 id="streak"></h2><p>Recent sessions · local time</p><div id="history"></div></article>');
+  function line(parent,content){
+    const p=document.createElement("p");
+    p.textContent=content;
+    parent.append(p);
+    return p;
+  }
+  function usage(){
+    const today=new Date().toDateString(), state=read();
+    return state.launchDay===today?state.launches||{}:{};
+  }
+  function reason(name){
+    if(blocked.includes(name) && ((running && mode==="focus" && $("#focusBlock").checked) || activeRules(new Date()).length))return "Paused";
+    const limit=read().limits?.[name];
+    return limit && (usage()[name]||0)>=limit?"Daily limit":"Open ↗";
+  }
+  for(const [name,domain] of Object.entries(sites)){
+    const row=line($("#links"),name);
+    row.className="linkRow";
+    const limit=document.createElement("button"),launch=document.createElement("button");
+    limit.onclick=()=>{
+      ask(name+" launches per day",'<label>0 means unlimited<input type="number" name="limit" min="0" max="999" required></label>',data=>{
+        save({limits:{...read().limits,[name]:Number(data.get("limit"))}});
+        refresh();
+      });
+      $("#fields input").value=read().limits?.[name]||0;
+    };
+    launch.onclick=()=>{
+      if(reason(name)!=="Open ↗")return toast(reason(name));
+      const launches=usage();
+      launches[name]=(launches[name]||0)+1;
+      save({launches,launchDay:new Date().toDateString()});
+      window.open("https://"+domain,"_blank","noopener,noreferrer");
+      refresh();
+    };
+    row.append(limit,launch);
+    row.update=()=>{
+      limit.textContent=(usage()[name]||0)+" / "+(read().limits?.[name]||"∞")+" · Edit";
+      launch.textContent=reason(name);
+      launch.disabled=launch.textContent!=="Open ↗";
+    };
+  }
+  function refresh(){
+    const state=read(), now=new Date(), active=activeRules(now);
+    $("#round").textContent="Cycle "+((state.round||0)+1)+" of 4 · Long break after four sessions";
+    $("#windows").replaceChildren();
+    line($("#windows"),active.length?"Active now · "+active.map(r=>r.title).join(", "):"No active windows");
+    line($("#windows"),"Selected shortcuts pause during these windows. Overnight windows continue into the next day.");
+    if(customSchedules.some(r=>!r.days))line($("#windows"),"Recreate older text-only schedules to activate them.");
+    for(const rule of active){
+      if(state.gentleReminders && state.lastReminder!==now.toDateString()+rule.id && now.toTimeString().slice(0,5)===rule.start){
+        save({lastReminder:now.toDateString()+rule.id});
+        alertUser(rule.title+" starts now");
+      }
+    }
+    $$(".linkRow").forEach(row=>row.update());
+    const sessions=state.previewSessions||[];
+    const days=new Set(sessions.map(s=>new Date(s.completedAt).toDateString()));
+    const cursor=new Date();
+    if(!days.has(cursor.toDateString()))cursor.setDate(cursor.getDate()-1);
+    let count=0;
+    while(days.has(cursor.toDateString())){count++;cursor.setDate(cursor.getDate()-1);}
+    $("#streak").textContent=count+" day streak";
+    $("#history").replaceChildren();
+    if(!sessions.length)line($("#history"),"Complete a focus timer to start your history.");
+    sessions.slice(-15).reverse().forEach(s=>line($("#history"),new Date(s.completedAt).toLocaleString()+" · "+s.durationMinutes+" min · "+(s.intention||"Focus")));
+  }
+  document.addEventListener("change",refresh);
+  document.addEventListener("click",e=>{if(e.target.closest("button"))refresh();});
+  document.addEventListener("visibilitychange",()=>{tickTimer();syncWake();refresh();});
+  setInterval(()=>{refresh();updateDashboard();},30000);
+  window.addEventListener("storage",e=>{
+    if(e.key===storageKey && (!e.newValue || read().timerEndAt!==endAt))location.reload();
+  });
+  refresh();
+  if(running){interval=setInterval(tickTimer,500);tickTimer();}
 })();

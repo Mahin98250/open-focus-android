@@ -282,3 +282,21 @@ body{font-family:Inter,'DM Sans',sans-serif}
  body{background:#020403}
  .onboarding,.app-shell{border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}
 }
+
+.tools,.linkRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
+.tools button,.linkRow button,dialog input,dialog select,#due{border:1px solid #ffffff29;background:#203229;color:#d4efda;border-radius:14px;padding:11px 14px;font:inherit;font-size:14px;color-scheme:dark}
+.tools button:hover,.linkRow button:hover,#accept,#install{background:#c3ebc9;color:#14261b}
+#install{margin-left:auto}
+.extra,dialog{padding:24px;margin-top:20px;overflow-wrap:anywhere}
+.extra p,#windows p,dialog p,#round{display:block;line-height:1.6;color:#b7cabc;margin:14px 0}
+.linkRow{border-top:1px solid #ffffff20;padding-top:12px}
+.linkRow button:first-child{margin-left:auto}
+.linkRow button:disabled{opacity:.68;cursor:default}
+dialog{background:#111d17;color:#eff8ef;width:min(92vw,420px);margin:auto;border:1px solid #42694d;border-radius:24px}
+dialog::backdrop{background:#040b09cc;backdrop-filter:blur(6px)}
+dialog label,.cycle{display:block;margin:15px 0;line-height:1.6}
+dialog input,dialog select{display:block;width:100%;margin-top:6px}
+#due{margin:10px}
+#newTask{min-width:0}
+#history,.task-row strong,.schedule-info{overflow-wrap:anywhere;min-width:0}
+@media(max-width:600px){.tools button,.linkRow button{font-size:12px;padding:10px 8px}.tools{gap:5px}.extra{padding:16px}.page-container{min-width:0}}

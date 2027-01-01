@@ -1,11 +1,11 @@
-const CACHE_NAME = "open-focus-preview-v8";
+const CACHE_NAME = "open-focus-web-v9";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
-  "./icon.svg",
+  "./icon.svg", "./icon-192.png", "./icon-512.png",
   "./assets/brands/instagram.svg",
   "./assets/brands/snapchat.svg",
   "./assets/brands/youtube.svg",
@@ -29,7 +29,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(names => Promise.all(names.filter(name => name !== CACHE_NAME).map(name => caches.delete(name))))
+      .then(names => Promise.all(names.filter(name => name.startsWith("open-focus-") && name !== CACHE_NAME).map(name => caches.delete(name))))
       .then(() => self.clients.claim())
   );
 });
@@ -37,16 +37,14 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(
-    caches.match(request).then(cached => {
-      if (cached) return cached;
-      return fetch(request).then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-        }
-        return response;
-      });
-    })
-  );
+  if (!request.url.startsWith(self.registration.scope)) return;
+  event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+    const cached = await cache.match(request, {ignoreSearch:true});
+    if (cached) return cached;
+    try { return await fetch(request); }
+    catch (error) {
+      if(request.mode === "navigate") return cache.match("./index.html");
+      throw error;
+    }
+  }));
 });

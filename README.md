@@ -4,11 +4,13 @@ An independent, fully open-source Android digital-wellbeing and focus app. The g
 
 > **Status:** Early development. The first native multi-screen experience, persisted focus timer, local app selection/blocking foundation and local study-task planner are now in the repository. This is not yet a complete Regain alternative and has not yet passed real-device verification.
 
-## Live web preview
+## Install Open Focus
 
-**[Open Focus — GitHub Pages preview](https://mahin98250.github.io/open-focus-android/)**
+[Launch the web app](https://mahin98250.github.io/open-focus-android/). Complete setup, then use Install app or the browser’s Add to Home Screen option. Open once online to cache the app. All web features are free.
 
-This is the browser-based product preview published from the `site/` directory. It demonstrates the intended interface and browser-only interactions; it is separate from the native Android application and does not provide real Android app blocking or Android background functionality. The preview is automatically redeployed by the GitHub Pages workflow when relevant files in `site/` change on `main`.
+The PWA stores sessions, goals, tasks and settings in this browser. Export data before clearing site storage. Schedules and daily launch quotas apply only to links opened inside Open Focus. Native Android permissions are required for device-wide usage tracking and blocking. Keep the page visible for automatic cycles and timely reminders. Expired timers are reconciled when reopened.
+
+Run `cd site && node checks.cjs` for core checks.
 
 ## Product goal
 
