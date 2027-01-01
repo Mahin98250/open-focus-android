@@ -1,6 +1,9 @@
 package org.openfocus.app.ui
 
+import androidx.compose.animation.togetherWith
 import android.content.Context
+import androidx.compose.foundation.layout.statusBarsPadding
+import org.openfocus.app.ui.screens.NightLake
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,27 +113,20 @@ fun FocusGardenApp() {
             topBar = {
                 Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
-                                Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("◉", color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            }
+                            NightLake(Modifier.size(40.dp).clip(RoundedCornerShape(15.dp)))
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text("Open Focus",
                                     color = MaterialTheme.colorScheme.onBackground,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = (-0.6).sp,
                                     style = MaterialTheme.typography.titleLarge)
-                                Text("MAKE ROOM FOR WHAT MATTERS",
+                                Text("STUDY  /  REST  /  REPEAT",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 8.sp, letterSpacing = 1.15.sp,
                                     fontWeight = FontWeight.SemiBold)
@@ -154,7 +150,7 @@ fun FocusGardenApp() {
                     mainDestinations.forEach { destination ->
                         val selected = currentRoute == destination.route ||
                             (destination.route == "apps" && currentRoute in listOf("schedules","reels","website_filter")) ||
-                            (destination.route == "insights" && currentRoute in listOf("growth","analytics"))
+                            (destination.route == "insights" && currentRoute in listOf("growth","analytics","device_time"))
                         NavigationBarItem(
                             selected = selected,
                             onClick = { currentRoute = destination.route },
@@ -162,14 +158,17 @@ fun FocusGardenApp() {
                             label = {
                                 Text(destination.label,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp)
+                                    fontSize = 11.sp)
                             }
                         )
                     }
                 }
             }
         ) { innerPadding ->
-            when (currentRoute) {
+            androidx.compose.animation.AnimatedContent(targetState=currentRoute,
+                transitionSpec={ androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() },
+                label="destination") { route ->
+            when (route) {
                 "home"             -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
                 "focus"            -> FocusRoomScreen(Modifier.padding(innerPadding))
                 "apps"             -> AppGardenScreen(Modifier.padding(innerPadding)) { currentRoute = "schedules" }
@@ -194,6 +193,8 @@ fun FocusGardenApp() {
                 "device_time" -> DeviceTimeScreen(Modifier.padding(innerPadding)) { currentRoute = "home" }
                 else               -> OverviewScreen(Modifier.padding(innerPadding)) { currentRoute = it }
             }
+            }
         }
     }
 }
+

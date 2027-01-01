@@ -215,7 +215,7 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(28), dp(28), dp(28), dp(28))
-            setBackgroundColor(Color.rgb(16, 23, 19))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(9, 52, 55),Color.rgb(5, 15, 22)))
         }
 
         val panel = LinearLayout(this).apply {
@@ -223,7 +223,7 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(34), dp(24), dp(28))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(29, 43, 34))
+                setColor(Color.rgb(11, 37, 41))
                 cornerRadius = dp(28).toFloat()
                 setStroke(dp(1), Color.rgb(69, 99, 76))
             }
@@ -231,14 +231,14 @@ class AppBlockingAccessibilityService : AccessibilityService() {
 
         val wordmark = TextView(this).apply {
             text = "Open Focus"
-            textSize = 27f
+            textSize = 14f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             letterSpacing = -0.025f
             setTextColor(Color.rgb(195, 235, 201))
             gravity = Gravity.CENTER
         }
         val heading = TextView(this).apply {
-            text = if (studyMode) "Back to learning." else "A little pause."
+            text = if (studyMode) "Back to learning." else "$appLabel is paused"
             textSize = 28f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
@@ -255,7 +255,7 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             } else if (dailyLimitReached) {
                 "You have reached today's app limit for " + appLabel + ". Your limit resets at local midnight."
             } else {
-                appLabel + " is on your pause list right now. Take a breath, then choose what you want to do next."
+                "Your focus window is active. You can come back when it ends."
             }
             textSize = 15f
             setTextColor(Color.rgb(190, 207, 194))
@@ -273,6 +273,9 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         }
 
 
+        panel.addView(android.widget.ImageView(this).apply {
+            setImageResource(org.openfocus.app.R.drawable.pip)
+        }, LinearLayout.LayoutParams(dp(92),dp(92)))
         panel.addView(wordmark, matchWrap())
         panel.addView(heading, matchWrap())
         panel.addView(message, matchWrap())

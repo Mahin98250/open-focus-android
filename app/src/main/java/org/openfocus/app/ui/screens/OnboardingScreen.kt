@@ -1,5 +1,11 @@
 package org.openfocus.app.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -79,27 +85,9 @@ private data class ScannedApp(
 )
 
 private val welcomePages = listOf(
-    WelcomePage(
-        "TAKE BACK YOUR ATTENTION",
-        "Your time deserves more than endless scrolling.",
-        "Create a calmer relationship with your phone. Make room for studying, sleep, hobbies and the people around you.",
-        "◎",
-        "Let's begin"
-    ),
-    WelcomePage(
-        "LESS NOISE. MORE YOU.",
-        "We help distractions take a back seat.",
-        "Find the apps that pull you away, choose when they should pause, and build a routine that feels realistic.",
-        "✧",
-        "Make my plan"
-    ),
-    WelcomePage(
-        "YOUR SPACE. YOUR RULES.",
-        "A private focus companion.",
-        "No advertisements, no subscriptions and no account required. Your focus choices stay on your device.",
-        "◌",
-        "Personalise my experience"
-    )
+    WelcomePage("MEET PIP", "What will you do with a little more time?", "I’ll keep you company through one study session at a time.", "", "Get started"),
+    WelcomePage("YOUR FOCUS ROOM", "Give one task your full attention.", "Choose a timer, put on gentle rain and watch the sky change as you study.", "", "Continue"),
+    WelcomePage("YOUR PAUSE LIST", "Make scrolling a choice.", "Pick the apps you want to pause. Open Focus checks their names on this phone. You decide which permissions to allow later.", "", "Choose apps")
 )
 
 private val suggestedPackages = setOf(
@@ -140,7 +128,14 @@ fun OnboardingScreen(onComplete: () -> Unit) {
 
     var scannedApps by remember(context) { mutableStateOf<List<ScannedApp>>(emptyList()) }
     var isScanningApps by remember(context) { mutableStateOf(true) }
-    LaunchedEffect(context) {
+    val scroll = rememberScrollState()
+    var exam by rememberSaveable { mutableStateOf(preferences.getString("study_target","").orEmpty()) }
+    var cues by rememberSaveable { mutableStateOf(preferences.getBoolean("chimes",true)) }
+    var query by rememberSaveable { mutableStateOf("") }
+    androidx.activity.compose.BackHandler(enabled=page>0) { page-- }
+    LaunchedEffect(page) { scroll.scrollTo(0) }
+    LaunchedEffect(page == 3) {
+        if(page!=3) return@LaunchedEffect
         isScanningApps = true
         scannedApps = withContext(Dispatchers.IO) {
             runCatching {
@@ -164,23 +159,13 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     }
 
     val suggested = scannedApps.filter { it.suggested }
-    val visibleApps = scannedApps.take(30)
+    val visibleApps = scannedApps.filter { it.label.contains(query.trim(),ignoreCase=true) }.take(12)
     val progress = (page + 1).toFloat() / 8f
-    val rotation by animateFloatAsState(
-        targetValue = if (page % 2 == 0) -7f else 7f,
-        animationSpec = spring(stiffness = 110f),
-        label = "onboarding-illustration-rotation"
-    )
-    val pulse by animateFloatAsState(
-        targetValue = if (page % 2 == 0) 1f else 1.045f,
-        animationSpec = spring(stiffness = 90f),
-        label = "onboarding-illustration-pulse"
-    )
-
     fun finishSetup() {
         appBlockStore.replaceBlockedPackages(selectedApps)
         preferences.edit()
             .putBoolean("completed", true)
+            .putString("study_target",exam.trim())
             .putFloat("daily_study_goal_hours", studyHours)
             .putInt("preferred_focus_minutes", focusMinutes)
             .putInt("reported_daily_screen_hours", currentScreenTime)
@@ -193,9 +178,9 @@ fun OnboardingScreen(onComplete: () -> Unit) {
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF0A160E), MaterialTheme.colorScheme.background, Color(0xFF080D0A))))
-                .verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+                .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.background)))
+                .verticalScroll(scroll)
                 .padding(horizontal = 22.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -209,12 +194,11 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         Text("◉", color = MaterialTheme.colorScheme.primary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                         Text("Open Focus", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp, style = MaterialTheme.typography.titleLarge)
                     }
-                    Text(
-                        if (page < 3) "WELCOME" else "YOUR FOCUS PLAN",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.2.sp
-                    )
+                    TextButton(onClick={
+                        cues=!cues
+                        preferences.edit().putBoolean("chimes",cues).apply()
+                        if(cues) chime(context)
+                    }) { Text(if(cues) "Sound on" else "Muted") }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -239,170 +223,24 @@ fun OnboardingScreen(onComplete: () -> Unit) {
 
                 AnimatedContent(
                     targetState = page,
-                    transitionSpec = { (fadeIn() togetherWith fadeOut()) },
+                    transitionSpec = {
+                        val dir=if(targetState>initialState) 1 else -1
+                        (fadeIn()+slideInHorizontally { dir*it/6 }) togetherWith
+                            (fadeOut()+slideOutHorizontally { -dir*it/6 })
+                    },
                     label = "onboarding-step"
                 ) { currentPage ->
                     when (currentPage) {
-                        0 -> {
-                            Column(
-                                Modifier.fillMaxWidth().padding(top = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(15.dp)
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth().height(250.dp)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(Color(0xFF062B14), Color(0xFF0B351B), Color(0xFF07100A))
-                                            ),
-                                            androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        Modifier.size(270.dp).scale(pulse)
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(Color(0xFF76FF91).copy(alpha = 0.34f), Color(0xFF20B95B).copy(alpha = 0.12f), Color.Transparent)
-                                                ),
-                                                CircleShape
-                                            )
-                                    )
-                                    Box(
-                                        Modifier.fillMaxWidth().height(150.dp).align(Alignment.Center)
-                                            .rotate(-13f)
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color.Transparent, Color(0xFF31D66B).copy(alpha = 0.12f), Color(0xFF8BFF9F).copy(alpha = 0.38f), Color(0xFF1CB85B).copy(alpha = 0.16f), Color.Transparent)
-                                                )
-                                            )
-                                    )
-                                    Box(
-                                        Modifier.fillMaxWidth().height(115.dp).align(Alignment.Center)
-                                            .rotate(11f)
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color.Transparent, Color(0xFF0E9B45).copy(alpha = 0.12f), Color(0xFF8CFFA5).copy(alpha = 0.25f), Color.Transparent)
-                                                )
-                                            )
-                                    )
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                                    ) {
-                                        Text("OPEN FOCUS", color = Color(0xFFC8F5C7), fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                                        Text("A calmer way\nto focus.", color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-                                        Text("STUDY  •  FOCUS  •  GROW", color = Color(0xFFD0EBD3), fontSize = 9.sp, letterSpacing = 1.7.sp)
-                                    }
-                                    Text("✦", Modifier.align(Alignment.TopEnd).padding(end = 35.dp, top = 40.dp), color = Color(0xFFB7F36B), fontSize = 27.sp)
-                                    Text("✧", Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 42.dp), color = Color(0xFFB7F36B), fontSize = 24.sp)
-                                    Surface(
-                                        Modifier.align(Alignment.BottomCenter).padding(bottom = 17.dp),
-                                        shape = CircleShape,
-                                        color = Color(0xFF102D19).copy(alpha = 0.92f)
-                                    ) {
-                                        Text("✦  YOUR TIME, YOURS AGAIN", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color(0xFFD9F6D5), fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                Text(
-                                    "FOCUS APP FOR STUDENTS",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    letterSpacing = 2.1.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "Make space for\nwhat matters.",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 38.sp,
-                                    letterSpacing = (-1.1).sp
-                                )
-                                Text(
-                                    "Block distractions, focus on your studies and build a routine that fits your day.",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                                ) {
-                                    listOf("Focus timer", "App blocking", "Study goals").forEach { feature ->
-                                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                            Text(feature, Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                                        }
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    repeat(3) { index ->
-                                        Box(
-                                            Modifier.size(if (index == 0) 20.dp else 7.dp, 7.dp)
-                                                .background(
-                                                    if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                                    CircleShape
-                                                )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        1, 2 -> {
-                            val intro = welcomePages[currentPage]
-                            Column(
-                                Modifier.fillMaxWidth().padding(top = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(15.dp)
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth().height(245.dp)
-                                        .background(
-                                            Brush.linearGradient(listOf(Color(0xFF1A512C), Color(0xFF102B1B), Color(0xFF0A160E))),
-                                            androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        Modifier.size(220.dp).scale(pulse)
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(
-                                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
-                                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.10f),
-                                                        MaterialTheme.colorScheme.background
-                                                    )
-                                                ),
-                                                CircleShape
-                                            )
-                                    )
-                                    Surface(
-                                        Modifier.size(150.dp).rotate(rotation),
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shadowElevation = 12.dp
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(intro.symbol, fontSize = 82.sp, color = MaterialTheme.colorScheme.primary)
-                                        }
-                                    }
-                                    Text("✦", Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 25.dp), color = MaterialTheme.colorScheme.tertiary, fontSize = 30.sp)
-                                    Text("✧", Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 25.dp), color = MaterialTheme.colorScheme.primary, fontSize = 34.sp)
-                                }
-                                Text(intro.eyebrow, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
-                                Text(intro.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                                Text(intro.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    repeat(3) { index ->
-                                        Box(
-                                            Modifier.size(if (index == currentPage) 20.dp else 7.dp, 7.dp)
-                                                .background(
-                                                    if (index == currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                                    CircleShape
-                                                )
-                                        )
-                                    }
-                                }
+                        0,1,2 -> {
+                            val intro=welcomePages[currentPage]
+                            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                                verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                                NightLake(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(32.dp)),currentPage)
+                                Text(intro.eyebrow, color=MaterialTheme.colorScheme.primary,
+                                    style=MaterialTheme.typography.labelSmall,letterSpacing=1.6.sp)
+                                Text(intro.title,fontSize=31.sp,lineHeight=35.sp,letterSpacing=(-1).sp,
+                                    fontWeight=FontWeight.ExtraBold,textAlign=TextAlign.Center)
+                                Text(intro.body,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
                             }
                         }
                         3 -> {
@@ -410,7 +248,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                                 Text("YOUR PHONE, UNDER YOUR CONTROL", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.4.sp)
                                 Text("Let's find your distractions.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "We scanned the apps that appear in your launcher. Review the suggestions and choose which apps you want paused during focus time. Choosing an app pauses the whole app during focus time. If you enable YouTube Study Mode later, verified study videos can still play while other YouTube screens remain paused.",
+                                    "Select whole apps to pause during focus sessions. You can change this list later.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
@@ -443,6 +281,8 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                                         }
                                     }
                                 }
+                                androidx.compose.material3.OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),
+                                    label={Text("Find an app")},singleLine=true)
                                 visibleApps.forEach { app ->
                                     val checked = app.packageName in selectedApps
                                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -471,8 +311,8 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                                         }
                                     }
                                 }
-                                if (scannedApps.size > visibleApps.size) {
-                                    Text("Showing the first ${visibleApps.size} apps to keep setup fast. You can manage the complete app list later in Apps.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                if (visibleApps.size == 12) {
+                                    Text("Search by name to see more apps.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (suggested.isEmpty()) {
                                     Text("No familiar social or entertainment apps were recognised. You can select apps later from Apps.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -483,7 +323,8 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                             Column(Modifier.fillMaxWidth().padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(19.dp)) {
                                 Text("LET'S SET A REALISTIC GOAL", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
                                 Text("How much would you like to study each day?", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                                Text("This is your personal target, not a pressure. You can change it whenever life changes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                androidx.compose.material3.OutlinedTextField(exam,{exam=it.take(45)},modifier=Modifier.fillMaxWidth(),
+                                    label={Text("Exam or goal (optional)")},placeholder={Text("Class 10 boards · 2027")},singleLine=true)
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("YOUR DAILY STUDY GOAL", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelSmall)
@@ -562,19 +403,9 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Box(
-                                    Modifier.size(180.dp).background(
-                                        Brush.radialGradient(
-                                            listOf(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.background)
-                                        ),
-                                        CircleShape
-                                    ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("◎", fontSize = 94.sp, color = MaterialTheme.colorScheme.primary)
-                                }
+                                NightLake(Modifier.fillMaxWidth().height(166.dp).clip(RoundedCornerShape(28.dp)),1)
                                 Text("YOUR FOCUS PLAN IS READY", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
-                                Text("A little more room for what matters.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text("Ready for your first session?", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                                 Text(
                                     "Your starting plan is ready. You can change every choice later.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -582,6 +413,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                                 )
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                                     Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if(exam.isNotBlank()) Text(exam.trim(),fontWeight=FontWeight.Bold)
                                         SummaryLine("Daily study goal", String.format(Locale.ROOT, "%.1f hours", studyHours))
                                         SummaryLine("Focus session", "$focusMinutes minutes")
                                         SummaryLine("Daily phone use (estimate)", "$currentScreenTime hours")
@@ -600,6 +432,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 Button(
                     enabled = page != 3 || !isScanningApps,
                     onClick = {
+                        if(page<3 || page==7) chime(context)
                         if (page == 3) scanComplete = true
                         if (page == 7) finishSetup() else page += 1
                     },
@@ -607,9 +440,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 ) {
                     Text(
                         when (page) {
-                            0 -> "Let's begin"
-                            1 -> "Continue"
-                            2 -> "Scan my apps"
+                            in 0..2 -> welcomePages[page].action
                             3 -> "Continue with selected apps"
                             4 -> "Set my goals"
                             5 -> "Continue"
@@ -622,7 +453,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 if (page in 3..6) {
                     TextButton(
                         onClick = {
-                            if (page == 3) scanComplete = false
+                            if (page == 3) { scanComplete = false; selectedApps=emptySet() }
                             page += 1
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -674,3 +505,4 @@ private fun InstalledAppIcon(packageName: String, label: String) {
         Text(label.take(1).uppercase(), modifier = Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.Bold)
     }
 }
+

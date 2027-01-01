@@ -9,12 +9,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 
 // ── Regain-matching color palettes ───────────────────────────────────────────
 
 /** Default: Regain Aurora Green (matches Regain's primary dark theme) */
 private val AuroraGreenDark = darkColorScheme(
-    primary           = Color(0xFFC3F36B),
+    primary           = Color(0xFFC5F98C),
     onPrimary         = Color(0xFF17220B),
     primaryContainer  = Color(0xFF263B24),
     onPrimaryContainer= Color(0xFFE8F8DC),
@@ -26,9 +27,9 @@ private val AuroraGreenDark = darkColorScheme(
     onTertiary        = Color(0xFF152344),
     tertiaryContainer = Color(0xFF263653),
     onTertiaryContainer = Color(0xFFE1E9FF),
-    background        = Color(0xFF080D12),
+    background        = Color(0xFF071113),
     onBackground      = Color(0xFFF3F6F2),
-    surface           = Color(0xFF111A21),
+    surface           = Color(0xFF122124),
     onSurface         = Color(0xFFF3F6F2),
     surfaceVariant    = Color(0xFF202C34),
     onSurfaceVariant  = Color(0xFFA9B6B4),
@@ -138,7 +139,12 @@ fun FocusGardenTheme(theme: AppTheme = AppTheme.AURORA_GREEN, content: @Composab
     }
     MaterialTheme(
         colorScheme = colorScheme,
+        shapes = androidx.compose.material3.Shapes(
+            small=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            medium=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            large=androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
         typography = OpenFocusTypography,
         content = content
     )
 }
+

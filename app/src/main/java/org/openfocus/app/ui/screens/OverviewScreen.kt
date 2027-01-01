@@ -3,6 +3,8 @@ package org.openfocus.app.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +55,8 @@ import java.util.Locale
 @Composable
 fun OverviewScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
-    val sessions = remember(context) { FocusSessionHistoryStore(context).load() }
+    val history = remember(context) { FocusSessionHistoryStore(context) }
+    val target = remember { context.getSharedPreferences("app_onboarding",0).getString("study_target","").orEmpty() }
     val timerStore = remember(context) { FocusTimerStore(context) }
     var timerSnapshot by remember(context) { mutableStateOf(timerStore.load()) }
     LaunchedEffect(timerStore) {
@@ -62,6 +65,7 @@ fun OverviewScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit) 
             delay(1_000L)
         }
     }
+    val sessions = remember(timerSnapshot.isCompleted) { history.load() }
     val timerStatus = when {
         timerSnapshot.isRunning -> "IN FOCUS"
         timerSnapshot.isCompleted -> "COMPLETED"
@@ -112,42 +116,30 @@ fun OverviewScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit) 
                     style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
                 Text("$greeting.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
             }
-            Surface(shape = CircleShape, color = Color(0xFF1C2B20)) {
-                Text("◉", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
-            }
         }
-
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF14271A))) {
-            Box(Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF234C2A), Color(0xFF14271A), Color(0xFF101A14))))
-                .padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Surface(shape = RoundedCornerShape(50), color = Color(0xFF365B31)) {
-                            Text("✦  YOUR FOCUS SPACE", Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                color = Color(0xFFD8F6C2), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        }
-                        Text("One thing at a time.", color = Color.White, style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-                        Text("Give your best energy to what matters most.", color = Color(0xFFC6D8C8),
-                            style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { onNavigate("focus") }) { Text("Start focusing  →") }
-                    }
-                    Box(Modifier.padding(start = 7.dp).size(88.dp)
-                        .border(1.dp, Color(0xFFB8E89B).copy(alpha = .32f), CircleShape).padding(10.dp)
-                        .border(1.dp, Color(0xFFB8E89B).copy(alpha = .24f), CircleShape),
-                        contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("◷", color = Color(0xFFD9F6C2), fontSize = 27.sp)
-                            Text(timerClock, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-                            Text(timerStatus, color = Color(0xFFB9D0B9), fontSize = 7.sp, letterSpacing = 0.8.sp, maxLines = 1)
-                        }
-                    }
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).clickable { onNavigate("focus") }) {
+            NightLake(Modifier.matchParentSize(),scene=0,side=true)
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xe008171c), Color.Transparent))))
+            Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text(timerStatus, color=Color(0xffd1fda2),style=MaterialTheme.typography.labelMedium,letterSpacing=1.6.sp)
+                Text(timerClock,color=Color.White,fontWeight=FontWeight.Bold,fontSize=46.sp,letterSpacing=(-2).sp)
+                Text(target.ifBlank { "Your next session" },modifier=Modifier.fillMaxWidth(.62f),maxLines=2,
+                    color=Color.White,style=MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick={onNavigate("focus")}) {
+                    Text(if(timerSnapshot.isRunning) "Return to timer" else "Open focus room")
                 }
             }
         }
-
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            listOf("device_time" to "Screen time","focus_sounds" to "Sounds","growth" to "Growth").forEach { (route,name) ->
+                Surface(onClick={onNavigate(route)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(16.dp),
+                    color=MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(name,Modifier.padding(horizontal=6.dp,vertical=14.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center,
+                        style=MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -198,12 +190,9 @@ fun OverviewScreen(modifier: Modifier = Modifier, onNavigate: (String) -> Unit) 
                 OutlinedButton(onClick = { onNavigate("apps") }, modifier = Modifier.weight(1f)) { Text("App blocker") }
                 OutlinedButton(onClick = { onNavigate("planner") }, modifier = Modifier.weight(1f)) { Text("Study planner") }
             }
-            OutlinedButton(onClick = { onNavigate("device_time") }, modifier = Modifier.fillMaxWidth()) {
-                Text("Phone screen time  →")
-            }
             listOf(
                 "analytics" to "Focus analytics", "exam_countdown" to "Exam countdown",
-                "focus_sounds" to "Focus sounds", "theme_picker" to "Colour themes"
+                "schedules" to "Schedules", "theme_picker" to "Colour themes"
             ).chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     pair.forEach { (route, label) ->
@@ -263,3 +252,4 @@ private fun formatFocusDuration(durationMillis: Long): String {
     val minutes = totalMinutes % 60L
     return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
 }
+

@@ -65,7 +65,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember { FocusTimerStore(context) }
     val pomodoroStore = remember { PomodoroStore(context) }
-    val soundStore = remember { FocusSoundStore(context) }
+
 
     val initialSnapshot = remember(context) {
         val saved = store.load()
@@ -95,7 +95,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
     var selectedTheme by remember { mutableStateOf(focusUiPreferences.getString("focus_theme", "Forest") ?: "Forest") }
     var pomodoroMode by remember { mutableStateOf(false) }
     var pomodoroState by remember { mutableStateOf(pomodoroStore.load()) }
-    var selectedSound by remember { mutableStateOf(soundStore.load()) }
+
 
     // StrictModeGuard: show overlay when user tries to back-press during a strict session
     var showStrictGuard by remember { mutableStateOf(false) }
@@ -139,12 +139,6 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
         if (snapshot.isCompleted && store.takeCompletionNotification()) FocusCompletionNotification.show(context)
     }
 
-    val focusGradient = when (selectedTheme) {
-        "Aurora" -> listOf(Color(0xFF123A42), Color(0xFF101D29), Color(0xFF0B1017))
-        "Midnight" -> listOf(Color(0xFF292347), Color(0xFF17172D), Color(0xFF0B0D16))
-        else -> listOf(Color(0xFF24451F), Color(0xFF111D14), Color(0xFF0B110D))
-    }
-
     val totalMillis = snapshot.totalDurationMillis.coerceAtLeast(1L)
     val progress = (remaining.toFloat() / totalMillis).coerceIn(0f, 1f)
     val seconds = (remaining / 1_000L).coerceAtLeast(0L)
@@ -153,6 +147,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
     val progressColor = MaterialTheme.colorScheme.primary
 
     val startOrResume: () -> Unit = {
+        chime(context)
         if (snapshot.isCompleted || snapshot.remainingMillis <= 0L) {
             store.start(durationMillis = selectedMinutes * 60_000L, intention = intention.trim())
         } else store.start(intention = intention.trim())
@@ -177,12 +172,6 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("FOCUS TIMER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
-                Text("Lock in. Tune out.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-                Text("Make a little space for your most important work.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !pomodoroMode,
@@ -240,7 +229,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                             )
                         }
                         Text(
-                            "Open Focus advances automatically: focus → short break → focus → … → long break after ${pomodoroState.sessionsUntilLongBreak} rounds.",
+                            "Start the next phase when you’re ready. Long break after ${pomodoroState.sessionsUntilLongBreak} rounds.",
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -250,11 +239,12 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
 
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(focusGradient))
-                    .padding(vertical = 24.dp, horizontal = 16.dp),
+                    .background(Color(0xff07171c)),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                NightLake(Modifier.matchParentSize(),when(selectedTheme){"Forest"->1; "Midnight"->2; else->0},guide=false)
+                Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=18.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(
                         when {
                             snapshot.isRunning && pomodoroMode -> pomodoroPhaseLabel.uppercase()
@@ -268,23 +258,49 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                         letterSpacing = 1.5.sp
                     )
                     Box(
-                        Modifier.size(252.dp).background(
-                            Brush.radialGradient(listOf(Color(0x553C8A32), Color(0x22264D25), Color.Transparent)),
+                        Modifier.size(228.dp).background(
+                            Brush.radialGradient(listOf(Color(0xff06161c), Color(0xf0122627), Color(0xeb06161c))),
                             CircleShape
                         ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(Modifier.size(224.dp)) {
-                            val strokeWidth = 9.dp.toPx()
+                        Canvas(Modifier.size(222.dp)) {
+                            val strokeWidth = 4.dp.toPx()
                             drawArc(trackColor.copy(alpha = 0.8f), -90f, 360f, false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
                             drawArc(progressColor, -90f, 360f * progress, false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(timeText, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                            Text(timeText, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp)
                             Text("MINUTES LEFT", color = Color(0xFFB7D0B4), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
                         }
                     }
-                    if (!pomodoroMode) {
+                    Button(
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        enabled = !(snapshot.isRunning && strictModeEnabled),
+                        onClick = {
+                            if (snapshot.isRunning) {
+                                store.pause()
+                                snapshot = store.load()
+                                remaining = snapshot.remainingMillis
+                            } else if (Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else startOrResume()
+                        }
+                    ) {
+                        Text(
+                            when {
+                                snapshot.isRunning && strictModeEnabled -> "Strict session in progress"
+                                snapshot.isRunning -> "Pause session"
+                                snapshot.isCompleted && pomodoroMode -> "Start next phase"
+                                snapshot.isCompleted -> "Start again"
+                                pomodoroMode -> "Start $pomodoroPhaseLabel"
+                                else -> "Start focus session"
+                            }
+                        )
+                    }
+                    if (!pomodoroMode && !snapshot.isRunning) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             focusDurations.forEach { minutes ->
                                 FilterChip(
@@ -297,7 +313,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                                             remaining = snapshot.remainingMillis
                                         }
                                     },
-                                    label = { Text("$minutes min") },
+                                    label = { Text("$minutes min",color=if(selectedMinutes==minutes) MaterialTheme.colorScheme.onSecondaryContainer else Color.White) },
                                     enabled = !snapshot.isRunning
                                 )
                             }
@@ -359,32 +375,6 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                             ) { Text("Set") }
                         }
                     }
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !(snapshot.isRunning && strictModeEnabled),
-                        onClick = {
-                            if (snapshot.isRunning) {
-                                store.pause()
-                                snapshot = store.load()
-                                remaining = snapshot.remainingMillis
-                            } else if (Build.VERSION.SDK_INT >= 33 &&
-                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else startOrResume()
-                        }
-                    ) {
-                        Text(
-                            when {
-                                snapshot.isRunning && strictModeEnabled -> "Strict session in progress"
-                                snapshot.isRunning -> "Pause session"
-                                snapshot.isCompleted && pomodoroMode -> "Start next phase"
-                                snapshot.isCompleted -> "Start again"
-                                pomodoroMode -> "Start $pomodoroPhaseLabel"
-                                else -> "Start focus session"
-                            }
-                        )
-                    }
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !(snapshot.isRunning && strictModeEnabled),
@@ -442,28 +432,7 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
                             )
                         }
                     }
-                    Text("FOCUS SOUNDS", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
-                    val sounds = FocusSound.entries
-                    val rows = sounds.chunked(4)
-                    rows.forEach { rowSounds ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            rowSounds.forEach { sound ->
-                                FilterChip(
-                                    selected = selectedSound == sound,
-                                    onClick = {
-                                        selectedSound = sound
-                                        soundStore.save(sound)
-                                    },
-                                    label = { Text("${sound.emoji} ${sound.label}") }
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "Sound preference is saved for your next session. Audio playback requires a media service integration not yet included in this build.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    SoundPanel(playing=snapshot.isRunning)
                 }
             }
         }
@@ -478,3 +447,4 @@ fun FocusRoomScreen(modifier: Modifier = Modifier) {
         }
     }
 }
+

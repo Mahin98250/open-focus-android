@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,8 +82,8 @@ fun PermissionSetupScreen(onContinue: () -> Unit) {
     ) { granted -> notificationsGranted = granted }
 
     Column(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B1710), MaterialTheme.colorScheme.background)))
+        Modifier.fillMaxSize().safeDrawingPadding()
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.background)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -92,15 +93,15 @@ fun PermissionSetupScreen(onContinue: () -> Unit) {
             Text("OPEN FOCUS", color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge, letterSpacing = 2.sp)
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text("SETUP  ·  1/1", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                Text("OPTIONAL", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Let's connect your focus tools.", style = MaterialTheme.typography.headlineLarge,
+            Text("Choose your permissions", style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold)
-            Text("Android keeps these permissions under your control. Open each setting, allow access, then return here. We'll verify it and add a tick automatically.",
+            Text("The timer works without extra access. Enable only the tools you plan to use.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         }
 
@@ -219,3 +220,4 @@ private fun isAccessibilityEnabled(context: Context): Boolean {
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
